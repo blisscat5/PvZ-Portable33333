@@ -6758,6 +6758,10 @@ void Zombie::StartWalkAnim(int theBlendTime)
 		return;
 
 	PickRandomSpeed();
+	if (mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE && mHelmType == HelmType::HELMTYPE_NONE)
+	{
+		mVelX *= 2.0f;
+	}
 	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING)
 	{
 		PlayZombieReanim("anim_ladderwalk", ReanimLoopType::REANIM_LOOP, theBlendTime, 0.0f);
@@ -7717,7 +7721,11 @@ void Zombie::DropHelm(unsigned int theDamageFlags)
 		PvzpParticleSystem* aParticle = mApp->AddPvzpParticle(aPosX, aPosY, mRenderOrder + 1, aEffect);
 		OverrideParticleScale(aParticle);
 	}
-
+if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE)
+	{
+		mVelX *= 2.0f;
+		UpdateAnimSpeed();
+	}
 	mHelmType = HelmType::HELMTYPE_NONE;
 }
 
