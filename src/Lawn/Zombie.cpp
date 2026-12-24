@@ -259,7 +259,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 
 	case ZombieType::ZOMBIE_TRAFFIC_CONE:
-		mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
+		mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE; // MY MOD: set before walking starts
 		LoadPlainZombieReanim();
 		ReanimShowPrefix("anim_cone", RENDER_GROUP_NORMAL);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
@@ -6758,9 +6758,10 @@ void Zombie::StartWalkAnim(int theBlendTime)
 		return;
 
 	PickRandomSpeed();
-	if (mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE && mHelmType == HelmType::HELMTYPE_NONE)
+	// MY MOD: coneheads are 2x speed, and 4x once the cone is gone
+	if (mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE)
 	{
-		mVelX *= 2.0f;
+		mVelX *= (mHelmType == HelmType::HELMTYPE_NONE) ? 4.0f : 2.0f;
 	}
 	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING)
 	{
@@ -7721,11 +7722,14 @@ void Zombie::DropHelm(unsigned int theDamageFlags)
 		PvzpParticleSystem* aParticle = mApp->AddPvzpParticle(aPosX, aPosY, mRenderOrder + 1, aEffect);
 		OverrideParticleScale(aParticle);
 	}
-if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE)
+
+	// MY MOD: coneheads that lose their cone move 2x as fast
+	if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE)
 	{
 		mVelX *= 2.0f;
 		UpdateAnimSpeed();
 	}
+
 	mHelmType = HelmType::HELMTYPE_NONE;
 }
 
@@ -7746,7 +7750,33 @@ int Zombie::TakeHelmDamage(int theDamage, unsigned int theDamageFlags)
 	}
 	if (mHelmHealth == 0)
 	{
+		bool aLostBucket = mHelmType == HelmType::HELMTYPE_PAIL && mZombieType == ZombieType::ZOMBIE_PAIL;
 		DropHelm(theDamageFlags);
+
+		// MY MOD: bucketheads lunge at the closest plant in front and hit it for 300
+		if (aLostBucket && IsOnBoard() && mHasHead && !mMindControlled && !IsDeadOrDying())
+		{
+			Plant* aTarget = nullptr;
+			for (Plant* aPlant : mBoard->mPlants)
+			{
+				if (!aPlant->mDead && aPlant->mRow == mRow && aPlant->mX <= mX + 20 &&
+					CanTargetPlant(aPlant, ZombieAttackType::ATTACKTYPE_CHEW) &&
+					(aTarget == nullptr || aPlant->mX > aTarget->mX))
+				{
+					aTarget = aPlant;
+				}
+			}
+			if (aTarget)
+			{
+				mPosX = std::min(mPosX, aTarget->mX - 5.0f);
+				mX = static_cast<int>(mPosX);
+				aTarget->mPlantHealth -= 300;
+				aTarget->mEatenFlashCountdown = 25;
+				if (aTarget->mPlantHealth <= 0)
+					aTarget->Die();
+				mApp->PlayFoley(FoleyType::FOLEY_CHOMP);
+			}
+		}
 		return aDamageRemaining;
 	}
 

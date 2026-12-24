@@ -1,6 +1,7 @@
 // MY MOD: in-game mod menu. Click the MODS button in the bottom left corner.
 #include "ModMenu.h"
 
+#include <algorithm>
 #include <string>
 
 #include "Board.h"
@@ -16,42 +17,85 @@ using namespace Sexy;
 
 namespace
 {
-	// What is switched on. To add a toggle: add a bool here, a row in kRows,
-	// and use it in ModMenuUpdate or ModMenuDraw.
+	// What is switched on.
 	bool gInfiniteSun = false;
 	bool gNoCooldowns = false;
-	bool gAutoWin = false;
 	bool gZombieHp = false;
 	bool gPlantHp = false;
+	bool gWinNow = false;  // set by the "Complete level" button
+	int gSpeed = 1;
 
+	// A row with mValue is an ON/OFF toggle. A row without it is a one-time button.
 	struct Row { int mTab; const char* mName; bool* mValue; };
 	const Row kRows[] = {
 		{ 0, "Infinite sun", &gInfiniteSun },
 		{ 0, "No cooldowns", &gNoCooldowns },
-		{ 0, "Auto complete level", &gAutoWin },
-		{ 1, "Show zombie HP", &gZombieHp },
-		{ 1, "Show plant HP", &gPlantHp },
+		{ 0, "Complete level", nullptr },
+		{ 1, "Zombie HP", &gZombieHp },
+		{ 1, "Plant HP", &gPlantHp },
 	};
 
 	bool gOpen = false;
 	int gTab = 0; // 0 = Cheats, 1 = Debug
 
-	const Rect kButton(5, 570, 70, 25);
-	const Rect kPanel(250, 150, 300, 220);
-	const Rect kCheatsTab(260, 160, 135, 32);
-	const Rect kDebugTab(405, 160, 135, 32);
+	// Menu position (moves when dragged)
+	int gX = 240, gY = 110;
+	bool gDragging = false;
+	int gGrabX = 0, gGrabY = 0;
+	const int kWidth = 320, kHeight = 320;
 
-	Rect RowRect(int theSlot)
+	const Rect kSpeedButton(5, 522, 90, 34);
+	const Rect kModsButton(5, 560, 90, 34);
+
+	Rect PanelRect() { return Rect(gX, gY, kWidth, kHeight); }
+	Rect TabRect(int theTab) { return Rect(gX + 35 + theTab * 128, gY + 82, 122, 36); }
+	Rect RowRect(int theSlot) { return Rect(gX + 40, gY + 132 + theSlot * 46, kWidth - 80, 40); }
+
+	// The stone button from the game's own menus, stretched to fit any size.
+	void DrawButton(Graphics* g, const Rect& r, const std::string& theText, bool isDown)
 	{
-		return Rect(260, 205 + theSlot * 40, 280, 32);
+		Image* aLeft = isDown ? IMAGE_BUTTON_DOWN_LEFT : IMAGE_BUTTON_LEFT;
+		Image* aMiddle = isDown ? IMAGE_BUTTON_DOWN_MIDDLE : IMAGE_BUTTON_MIDDLE;
+		Image* aRight = isDown ? IMAGE_BUTTON_DOWN_RIGHT : IMAGE_BUTTON_RIGHT;
+		int aLeftW = aLeft->mWidth * r.mHeight / aLeft->mHeight / 2;
+		int aRightW = aRight->mWidth * r.mHeight / aRight->mHeight / 2;
+		g->DrawImage(aLeft, r.mX, r.mY, aLeftW, r.mHeight);
+		g->DrawImage(aMiddle, r.mX + aLeftW, r.mY, r.mWidth - aLeftW - aRightW, r.mHeight);
+		g->DrawImage(aRight, r.mX + r.mWidth - aRightW, r.mY, aRightW, r.mHeight);
+
+		g->SetFont(FONT_DWARVENTODCRAFT12);
+		g->SetColor(isDown ? Color(120, 255, 90) : Color(80, 210, 60));
+		g->DrawString(theText, r.mX + (r.mWidth - g->StringWidth(theText)) / 2, r.mY + r.mHeight / 2 + 5);
 	}
 
-	void DrawBox(Graphics* g, const Rect& theRect, const Color& theColor, const char* theText)
+	// The tombstone-style window from the game's dialogs.
+	void DrawWindow(Graphics* g, const Rect& r)
 	{
-		g->SetColor(theColor);
-		g->FillRect(theRect);
-		g->SetColor(Color(255, 255, 255));
-		g->DrawString(theText, theRect.mX + 8, theRect.mY + theRect.mHeight / 2 + 5);
+		const float kScale = 0.6f;
+		Image* aPieces[3][3] = {
+			{ IMAGE_DIALOG_TOPLEFT, IMAGE_DIALOG_TOPMIDDLE, IMAGE_DIALOG_TOPRIGHT },
+			{ IMAGE_DIALOG_CENTERLEFT, IMAGE_DIALOG_CENTERMIDDLE, IMAGE_DIALOG_CENTERRIGHT },
+			{ IMAGE_DIALOG_BOTTOMLEFT, IMAGE_DIALOG_BOTTOMMIDDLE, IMAGE_DIALOG_BOTTOMRIGHT },
+		};
+		int aLeftW = static_cast<int>(aPieces[0][0]->mWidth * kScale);
+		int aRightW = static_cast<int>(aPieces[0][2]->mWidth * kScale);
+		int aTopH = static_cast<int>(aPieces[0][0]->mHeight * kScale);
+		int aBottomH = static_cast<int>(aPieces[2][0]->mHeight * kScale);
+		int aTop = r.mY + 20; // leave room for the decoration on top
+
+		int aColX[3] = { r.mX, r.mX + aLeftW, r.mX + r.mWidth - aRightW };
+		int aColW[3] = { aLeftW, r.mWidth - aLeftW - aRightW, aRightW };
+		int aRowY[3] = { aTop, aTop + aTopH, r.mY + r.mHeight - aBottomH };
+		int aRowH[3] = { aTopH, r.mY + r.mHeight - aBottomH - aTop - aTopH, aBottomH };
+
+		for (int aRow = 0; aRow < 3; aRow++)
+			for (int aCol = 0; aCol < 3; aCol++)
+				if (aColW[aCol] > 0 && aRowH[aRow] > 0)
+					g->DrawImage(aPieces[aRow][aCol], aColX[aCol], aRowY[aRow], aColW[aCol], aRowH[aRow]);
+
+		int aHeadW = static_cast<int>(IMAGE_DIALOG_HEADER->mWidth * kScale);
+		int aHeadH = static_cast<int>(IMAGE_DIALOG_HEADER->mHeight * kScale);
+		g->DrawImage(IMAGE_DIALOG_HEADER, r.mX + (r.mWidth - aHeadW) / 2, r.mY, aHeadW, aHeadH);
 	}
 
 	void DrawHp(Graphics* g, int theHp, const Rect& theObject, const Color& theColor)
@@ -70,7 +114,10 @@ void ModMenuUpdate(Board* theBoard)
 {
 	LawnApp* aApp = theBoard->mApp;
 	if (aApp->mGameScene != GameScenes::SCENE_PLAYING || theBoard->mPaused)
+	{
+		gWinNow = false;
 		return;
+	}
 
 	if (gInfiniteSun)
 		theBoard->mSunMoney = 9990;
@@ -89,8 +136,9 @@ void ModMenuUpdate(Board* theBoard)
 		}
 	}
 
-	// Wait 2 seconds into the level, then win it.
-	if (gAutoWin && theBoard->mMainCounter > 200 && !theBoard->HasLevelAwardDropped() &&
+	bool aWinNow = gWinNow;
+	gWinNow = false;
+	if (aWinNow && !theBoard->HasLevelAwardDropped() &&
 		aApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN &&
 		aApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM)
 	{
@@ -139,46 +187,96 @@ void ModMenuDraw(Board* theBoard, Graphics* g)
 				DrawHp(g, aPlant->mPlantHealth, aPlant->GetPlantRect(), Color(120, 255, 120));
 	}
 
-	DrawBox(g, kButton, Color(40, 40, 40, 210), "MODS");
+	DrawButton(g, kSpeedButton, "SPEED " + std::to_string(gSpeed) + "x", gSpeed > 1);
+	DrawButton(g, kModsButton, "MODS", gOpen);
 
 	if (!gOpen)
 		return;
 
-	g->SetColor(Color(20, 20, 20, 230));
-	g->FillRect(kPanel);
-	DrawBox(g, kCheatsTab, gTab == 0 ? Color(70, 110, 200) : Color(60, 60, 60), "Cheats");
-	DrawBox(g, kDebugTab, gTab == 1 ? Color(70, 110, 200) : Color(60, 60, 60), "Debug");
+	DrawWindow(g, PanelRect());
+	g->SetFont(FONT_DWARVENTODCRAFT12);
+	g->SetColor(Color(224, 187, 98));
+	g->DrawString("MOD MENU", gX + (kWidth - g->StringWidth("MOD MENU")) / 2, gY + 72);
+
+	DrawButton(g, TabRect(0), "Cheats", gTab == 0);
+	DrawButton(g, TabRect(1), "Debug", gTab == 1);
 
 	int aSlot = 0;
 	for (const Row& aRow : kRows)
 	{
 		if (aRow.mTab != gTab)
 			continue;
-		std::string aText = std::string(aRow.mName) + (*aRow.mValue ? ":  ON" : ":  OFF");
-		DrawBox(g, RowRect(aSlot++), *aRow.mValue ? Color(40, 140, 60) : Color(90, 50, 50), aText.c_str());
+		std::string aText = aRow.mName;
+		if (aRow.mValue)
+			aText += *aRow.mValue ? ": ON" : ": OFF";
+		DrawButton(g, RowRect(aSlot++), aText, aRow.mValue && *aRow.mValue);
 	}
 }
 
 bool ModMenuMouseDown(int x, int y)
 {
-	if (kButton.Contains(x, y))
+	if (kSpeedButton.Contains(x, y))
 	{
-		gOpen = !gOpen;
+		gSpeed = gSpeed % 3 + 1; // 1, 2, 3, then back to 1
+		gSexyAppBase->mUpdateMultiplier = gSpeed;
 		return true;
 	}
-	if (!gOpen || !kPanel.Contains(x, y))
+	if (kModsButton.Contains(x, y))
+	{
+		gOpen = !gOpen;
+		gDragging = false;
+		return true;
+	}
+	if (!gOpen || !PanelRect().Contains(x, y))
 		return false;
 
-	if (kCheatsTab.Contains(x, y))
-		gTab = 0;
-	else if (kDebugTab.Contains(x, y))
-		gTab = 1;
+	for (int aTab = 0; aTab < 2; aTab++)
+	{
+		if (TabRect(aTab).Contains(x, y))
+		{
+			gTab = aTab;
+			return true;
+		}
+	}
 
 	int aSlot = 0;
 	for (const Row& aRow : kRows)
 	{
 		if (aRow.mTab == gTab && RowRect(aSlot++).Contains(x, y))
-			*aRow.mValue = !*aRow.mValue;
+		{
+			if (aRow.mValue)
+				*aRow.mValue = !*aRow.mValue;
+			else
+				gWinNow = true;
+			return true;
+		}
 	}
+
+	// Anywhere else on the window: start dragging it
+	gDragging = true;
+	gGrabX = x - gX;
+	gGrabY = y - gY;
 	return true;
+}
+
+bool ModMenuMouseDrag(int x, int y)
+{
+	if (!gDragging)
+		return false;
+	gX = std::clamp(x - gGrabX, 0, 800 - kWidth);
+	gY = std::clamp(y - gGrabY, 0, 600 - kHeight);
+	return true;
+}
+
+void ModMenuMouseUp()
+{
+	gDragging = false;
+}
+
+void ModMenuBoardClosed(LawnApp* theApp)
+{
+	gSpeed = 1;
+	theApp->mUpdateMultiplier = 1;
+	gDragging = false;
+	gWinNow = false;
 }

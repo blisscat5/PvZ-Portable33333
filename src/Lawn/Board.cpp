@@ -263,6 +263,7 @@ void BoardInitForPlayer()
 
 void Board::DisposeBoard()
 {
+	ModMenuBoardClosed(mApp); // MY MOD
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN)
 		mApp->mZenGarden->LeaveGarden();
 	if (mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM)
@@ -3035,6 +3036,9 @@ void Board::MouseMove(int x, int y)
 
 void Board::MouseDrag(int x, int y)
 {
+	if (ModMenuMouseDrag(x, y)) // MY MOD
+		return;
+
 	Widget::MouseDrag(x, y);
 	mChallenge->MouseMove(x, y);
 }
@@ -4613,6 +4617,8 @@ bool Board::CanInteractWithBoardButtons()
 
 void Board::MouseUp(int x, int y, int theClickCount)
 {
+	ModMenuMouseUp(); // MY MOD
+
 	Widget::MouseUp(x, y, theClickCount);
 	if (mIgnoreMouseUp)
 	{
