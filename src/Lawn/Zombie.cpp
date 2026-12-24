@@ -259,10 +259,10 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 
 	case ZombieType::ZOMBIE_TRAFFIC_CONE:
+		mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
 		LoadPlainZombieReanim();
 		ReanimShowPrefix("anim_cone", RENDER_GROUP_NORMAL);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
-		mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
 		mHelmHealth = 370;
 		break;
 
