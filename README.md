@@ -45,15 +45,7 @@
 
 | Platform | Resource & Data Location | Status |
 | :--- | :--- | :--- |
-| **Linux** | Executable dir (resources); per-user app-data (saves/caches) | Fully supported |
 | **Windows** | Executable dir (resources); per-user app-data (saves/caches) | Fully supported |
-| **macOS** | Executable dir (resources); per-user app-data (saves/caches) | Fully supported |
-| **BSD Family** | Executable dir (resources); per-user app-data (saves/caches) | Supported (verified on FreeBSD) |
-| **Haiku** | Executable dir (resources); per-user app-data (saves/caches) | Partially works (no music) |
-| **Android** | `Android/data/io.github.wszqkzqk.pvzportable/files/` | Fully supported |
-| **iOS / iPadOS** | App Documents directory (via iOS Files app / Finder) | Supported (sideload via unsigned IPA) |
-| **Web (WASM)** | Browser IndexedDB (saves); resources loaded locally at runtime | Fully supported (requires HTTP server) |
-| **Nintendo Switch** | `sdmc:/switch/PvZPortable` | Works on real hardware (Kenji-NX crashes on boot) |
 
 ---
 
