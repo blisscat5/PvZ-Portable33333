@@ -26,6 +26,7 @@
 #include <memory>
 #include <iterator>
 #include "Board.h"
+#include "ModMenu.h" // MY MOD
 #include "ZenGarden.h"
 #include "Coin.h"
 #include "Plant.h"
@@ -4388,6 +4389,12 @@ void Board::PickUpTool(GameObjectType theObjectType)
 
 void Board::MouseDown(int x, int y, int theClickCount)
 {
+	if (theClickCount > 0 && ModMenuMouseDown(x, y)) // MY MOD
+	{
+		mIgnoreMouseUp = true;
+		return;
+	}
+
 	UpdateMousePosition();
 	Widget::MouseDown(x, y, theClickCount);
 	mIgnoreMouseUp = !CanInteractWithBoardButtons();
@@ -5725,6 +5732,7 @@ void Board::Update()
 
 	mBoardUpdateCounter++;
 	mCutScene->Update();
+	ModMenuUpdate(this); // MY MOD
 	UpdateMousePosition();
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN)
 	{
@@ -7543,6 +7551,7 @@ void Board::Draw(Graphics* g)
 
 	mDrawCount++;
 	DrawGameObjects(g);
+	ModMenuDraw(this, g); // MY MOD
 }
 
 void Board::SetMustacheMode(bool theEnableMustache)
