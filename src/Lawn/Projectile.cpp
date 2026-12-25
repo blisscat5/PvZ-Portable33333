@@ -329,6 +329,8 @@ void Projectile::CheckForCollision()
 
 			mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
 			mApp->AddPvzpParticle(mPosX - 3.0f, mPosY + 17.0f, mRenderOrder + 1, ParticleEffect::PARTICLE_PEA_SPLAT);
+			if (aPlant->mPlantHealth <= 0)
+				aPlant->Die();
 			Die();
 		}
 		return;

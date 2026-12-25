@@ -949,7 +949,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
 		AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
 		aBodyReanim->mFrameBasePose = 0;
-		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 55.0f, -5.0f, 0.2f, -1.0f, 1.0f);
+		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 45.0f, 5.0f, 0.2f, -0.75f, 0.75f);
 
 		mVariant = false;
 		mBodyHealth = 500;
@@ -3573,7 +3573,7 @@ void Zombie::OverrideParticleColor(PvzpParticleSystem* aParticle)
 		}
 		else if (mChilledCounter > 0 || mIceTrapCounter > 0)
 		{
-			aParticle->OverrideColor(nullptr, Color(75, 75, 255, 255));
+			aParticle->OverrideColor(nullptr, Color(35, 45, 180, 255));
 			aParticle->OverrideExtraAdditiveDraw(nullptr, true);
 		}
 	}
@@ -5415,7 +5415,7 @@ void Zombie::DrawZombiePart(Graphics* g, Image* theImage, int theFrame, int theR
 	else if (mChilledCounter > 0 || mIceTrapCounter > 0)
 	{
 		g->SetColorizeImages(true);
-		g->SetColor(Color(75, 75, 255, anAlpha));
+		g->SetColor(Color(35, 45, 180, anAlpha));
 		g->DrawImageMirror(theImage, aDestRect, aSrcRect, aMirror);
 
 		g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
@@ -5942,7 +5942,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	}
 	else if (mChilledCounter > 0 || mIceTrapCounter > 0)
 	{
-		aColorOverride = Color(75, 75, 255, aFadeAlpha);
+		aColorOverride = Color(35, 45, 180, aFadeAlpha);
 		aExtraAdditiveColor = aColorOverride;
 		aEnableExtraAdditiveDraw = true;
 	}
@@ -6063,22 +6063,15 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		}
 	}
 
-	// MY MOD: the Snorkel Zombie's snorkel on an Imp in the water
-	if (mZombieType == ZombieType::ZOMBIE_IMP && IsWaterThrower() && mHasHead && IMAGE_REANIM_ZOMBIE_SNORKLE_HEAD &&
-		mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED && aBodyReanim->TrackExists("anim_head1"))
-	{
-		SexyTransform2D aMatrix;
-		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("anim_head1"), aMatrix);
-		Image* aHead = IMAGE_REANIM_ZOMBIE_SNORKLE_HEAD;
-		PvzpDrawImageCenterScaledF(g, aHead, aMatrix.m02 - aHead->mWidth * 0.5f, aMatrix.m12 - aHead->mHeight * 0.5f, 0.7f, 0.7f);
-	}
-
 	g->ClearClipRect();
 
 	// MY MOD: the basic zombie's ducky tube, sized up for the Gargantuar
 	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR && (mModWaterLook || IsWaterThrower()) && !IsDeadOrDying() &&
-		mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED)
+		mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED && aBodyReanim->TrackExists("Zombie_gargantua_body1"))
 	{
+		SexyTransform2D aBodyMatrix;
+		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("Zombie_gargantua_body1"), aBodyMatrix);
+
 		Reanimation aTube;
 		aTube.ReanimationInitializeType(0.0f, 0.0f, ReanimationType::REANIM_ZOMBIE);
 		aTube.SetFramesForLayer("anim_swim");
@@ -6087,8 +6080,8 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		aTube.OverrideScale(2.0f, 1.8f);
 		SexyTransform2D aMatrix;
 		aTube.GetTrackMatrix(aTube.FindTrackIndex("Zombie_duckytube"), aMatrix);
-		// move the tube so its middle sits around his waist, at the water line
-		aTube.SetPosition(theDrawPos.mImageOffsetX + 45.0f - aMatrix.m02, theDrawPos.mImageOffsetY + 108.0f - aMatrix.m12);
+		// keep the tube around his waist, moving with his body on land and in water
+		aTube.SetPosition(aBodyMatrix.m02 - aMatrix.m02, aBodyMatrix.m12 + 40.0f - aMatrix.m12);
 		aTube.mColorOverride = aColorOverride;
 		aTube.DrawRenderGroup(g, RENDER_GROUP_NORMAL);
 	}

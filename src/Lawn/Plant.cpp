@@ -2754,7 +2754,7 @@ void Plant::UpdateReanim()
 
 	// MY MOD: blue while frozen or chilled (attached heads take the body's colour)
 	if (mModFrozenCounter > 0 || mModChilledCounter > 0)
-		aBodyReanim->mColorOverride = Color(110, 150, 255, aBodyReanim->mColorOverride.mAlpha);
+		aBodyReanim->mColorOverride = Color(55, 75, 200, aBodyReanim->mColorOverride.mAlpha);
 
 	float aOffsetX = mShakeOffsetX;
 	float aOffsetY = PlantDrawHeightOffset(mBoard, this, mSeedType, mPlantCol, mRow);
@@ -2896,6 +2896,9 @@ void Plant::Update()
 			if (!aSkip)
 				UpdateAbilities();
 			Animate();
+
+			if (mModChilledCounter > 0 && !mSquished && mState != PlantState::STATE_DOINGSPECIAL)
+				ModSlowAnim();
 		}
 
 		if (mPlantHealth < 0)
@@ -2926,6 +2929,24 @@ void Plant::ModHoldAnim(bool theRemember)
 	}
 }
 
+// Takes back half of each animation step since the last update. A jump back to the start
+// (a loop or a new animation) or a big skip is left as it is.
+void Plant::ModSlowAnim()
+{
+	const ReanimationID aIds[4] = { mBodyReanimID, mHeadReanimID, mHeadReanimID2, mHeadReanimID3 };
+	for (int i = 0; i < 4; i++)
+	{
+		Reanimation* aReanim = mApp->ReanimationTryToGet(aIds[i]);
+		if (aReanim == nullptr)
+			continue;
+
+		float aStep = aReanim->mAnimTime - mModFrozenTime[i];
+		if (aStep > 0.0f && aStep < 0.2f)
+			aReanim->mAnimTime = mModFrozenTime[i] + aStep * 0.5f;
+		mModFrozenTime[i] = aReanim->mAnimTime;
+	}
+}
+
 void Plant::ModFreeze(int theFrozenTime, int theChillTime)
 {
 	if (mModFrozenCounter == 0)
@@ -2936,6 +2957,8 @@ void Plant::ModFreeze(int theFrozenTime, int theChillTime)
 
 void Plant::ModChill(int theTime)
 {
+	if (mModFrozenCounter == 0 && mModChilledCounter == 0)
+		ModHoldAnim(true); // where the half speed animation starts from
 	mModChilledCounter = std::max(mModChilledCounter, theTime);
 }
 

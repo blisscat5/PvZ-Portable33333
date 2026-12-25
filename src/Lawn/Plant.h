@@ -192,6 +192,7 @@ public:
 	float                   mModFrozenTime[4] = {};
 	void                    ModFreeze(int theFrozenTime, int theChillTime);
 	void                    ModChill(int theTime);
+	void                    ModSlowAnim();
 	void                    ModHoldAnim(bool theRemember);
 	int32_t                 mLaunchRate;
 	Rect                    mPlantRect;

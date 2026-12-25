@@ -64,7 +64,7 @@ static void GetPage2Text(ZombieType theZombieType, const char*& theName, const c
 	case ZOMBIE_REDEYE_GARGANTUAR: theName = "Red-eye Gargantuar"; theText = "A Gargantuar with twice the toughness."; break;
 	case ZOMBIE_SNOWPEA_HEAD:      theName = "Snow Pea Zombie";    theText = "Fires snow peas that slow your plants."; break;
 	case ZOMBIE_ICESHROOM_HEAD:    theName = "Ice-shroom Zombie";  theText = "Goes off after a while, freezing and then chilling every plant."; break;
-	case ZOMBIE_CACHED_WATER_GARG: theName = "Water Gargantuar";   theText = "A Gargantuar in a ducky tube. He throws an Imp with a snorkel."; break;
+	case ZOMBIE_CACHED_WATER_GARG: theName = "Water Gargantuar";   theText = "A Gargantuar in a ducky tube. He throws an Imp into the water."; break;
 	default:                       theName = "Helmet Zombie";      theText = "A basic zombie protected by a football helmet."; break;
 	}
 }
