@@ -677,9 +677,11 @@ void Board::PickZombieWaves()
 			aZombiePoints = aWave / 3 + 1;
 		}
 
+		aZombiePoints *= 2; // MY MOD: each wave gets twice the zombie budget
+
 		if (aIsFlagWave)
 		{
-			int aPlainZombiesNum = std::min(aZombiePoints, 8);
+			int aPlainZombiesNum = std::min(aZombiePoints, 16);
 			aZombiePoints *= 2.5f;
 
 			if (mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2)
@@ -4972,18 +4974,22 @@ void Board::SpawnZombieWave()
 			}
 			else
 			{
-				AddZombie(aZombieType, mCurrentWave);
-
-				// MY MOD: twice as many zombies (but only one flag zombie)
-				if (aZombieType != ZombieType::ZOMBIE_FLAG && aZombieType != ZombieType::ZOMBIE_BUNGEE &&
-					aZombieType != ZombieType::ZOMBIE_BOBSLED && aZombieType != ZombieType::ZOMBIE_BOSS)
+				// MY MOD: a basic zombie has a chance to be a zombotany zombie
+				if (aZombieType == ZombieType::ZOMBIE_NORMAL)
 				{
-					Zombie* aExtra = AddZombie(aZombieType, mCurrentWave);
-					if (aExtra)
+					int aRow = PickRowForNewZombie(aZombieType);
+					int aDifficulty = ModDifficulty(mApp);
+					int aChance = aDifficulty == 3 ? 10 : aDifficulty == 2 ? 5 : 3;
+					if (mPlantRow[aRow] != PlantRowType::PLANTROW_POOL && Rand(100) < aChance)
 					{
-						aExtra->mPosX += 40.0f; // a step behind, so they don't overlap
-						aExtra->mX = static_cast<int>(aExtra->mPosX);
+						// Difficulty 3: half of them are Wall-nut heads
+						aZombieType = (aDifficulty == 3 && Rand(2) == 0) ? ZombieType::ZOMBIE_WALLNUT_HEAD : ZombieType::ZOMBIE_PEA_HEAD;
 					}
+					AddZombieInRow(aZombieType, aRow, mCurrentWave);
+				}
+				else
+				{
+					AddZombie(aZombieType, mCurrentWave);
 				}
 			}
 		}

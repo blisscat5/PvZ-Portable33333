@@ -24,6 +24,7 @@ namespace
 	bool gPlantHp = false;
 	bool gWinNow = false;  // set by the "Complete level" button
 	int gSpeed = 1;
+	int gDifficulty = 1;
 	bool gEnabled = true;
 	bool gSettingLoaded = false;
 
@@ -46,13 +47,12 @@ namespace
 	int gGrabX = 0, gGrabY = 0;
 	const int kWidth = 320, kHeight = 320;
 
-	const Rect kSpeedButton(5, 522, 90, 34);
-	const Rect kModsButton(5, 560, 90, 34);
+	const Rect kSpeedButton(5, 560, 90, 34);
+	const Rect kModsButton(5, 522, 90, 34);
 
 	Rect PanelRect() { return Rect(gX, gY, kWidth, kHeight); }
 	Rect TabRect(int theTab) { return Rect(gX + 35 + theTab * 128, gY + 82, 122, 36); }
 	Rect RowRect(int theSlot) { return Rect(gX + 40, gY + 132 + theSlot * 46, kWidth - 80, 40); }
-
 	// The stone button from the game's own menus, stretched to fit any size.
 	void DrawButton(Graphics* g, const Rect& r, const std::string& theText, bool isDown)
 	{
@@ -100,11 +100,10 @@ namespace
 		g->DrawImage(IMAGE_DIALOG_HEADER, r.mX + (r.mWidth - aHeadW) / 2, r.mY, aHeadW, aHeadH);
 	}
 
-	// Only show the buttons and menu while a level is actually being played.
-	bool IsShowing(Board* theBoard)
+	// Buttons only show while a level is being played.
+	bool IsPlaying(Board* theBoard)
 	{
-		return ModMenuEnabled(theBoard->mApp) &&
-			theBoard->mApp->mGameScene == GameScenes::SCENE_PLAYING &&
+		return theBoard->mApp->mGameScene == GameScenes::SCENE_PLAYING &&
 			!theBoard->HasLevelAwardDropped();
 	}
 
@@ -176,13 +175,12 @@ void ModMenuUpdate(Board* theBoard)
 
 void ModMenuDraw(Board* theBoard, Graphics* g)
 {
-	if (!ModMenuEnabled(theBoard->mApp))
-		return;
+	bool isEnabled = ModMenuEnabled(theBoard->mApp);
 
 	// The debug HP numbers stay on between levels too.
 	g->SetFont(Sexy::FONT_BRIANNETOD12);
 
-	if (gZombieHp)
+	if (isEnabled && gZombieHp)
 	{
 		for (Zombie* aZombie : theBoard->mZombies)
 		{
@@ -194,18 +192,19 @@ void ModMenuDraw(Board* theBoard, Graphics* g)
 		}
 	}
 
-	if (gPlantHp)
+	if (isEnabled && gPlantHp)
 	{
 		for (Plant* aPlant : theBoard->mPlants)
 			if (!aPlant->mDead)
 				DrawHp(g, aPlant->mPlantHealth, aPlant->GetPlantRect(), Color(120, 255, 120));
 	}
 
-	// The buttons and menu only show while a level is being played.
-	if (!IsShowing(theBoard))
+	if (!IsPlaying(theBoard))
 		return;
 
 	DrawButton(g, kSpeedButton, "SPEED " + std::to_string(gSpeed) + "x", gSpeed > 1);
+	if (!isEnabled)
+		return;
 	DrawButton(g, kModsButton, "MODS", gOpen);
 
 	if (!gOpen)
@@ -238,9 +237,17 @@ bool ModMenuEnabled(LawnApp* theApp)
 		theApp->RegistryReadBoolean("ModMenu", &gEnabled);
 		theApp->RegistryReadBoolean("ModZombieHp", &gZombieHp);
 		theApp->RegistryReadBoolean("ModPlantHp", &gPlantHp);
+		theApp->RegistryReadInteger("ModDifficulty", &gDifficulty);
+		gDifficulty = std::clamp(gDifficulty, 1, 3);
 		gSettingLoaded = true;
 	}
 	return gEnabled;
+}
+
+int ModDifficulty(LawnApp* theApp)
+{
+	ModMenuEnabled(theApp); // loads the saved settings the first time
+	return gDifficulty;
 }
 
 void ModMenuSetEnabled(LawnApp* theApp, bool isEnabled)
@@ -248,13 +255,20 @@ void ModMenuSetEnabled(LawnApp* theApp, bool isEnabled)
 	gEnabled = isEnabled;
 	gSettingLoaded = true;
 	theApp->RegistryWriteBoolean("ModMenu", isEnabled);
-	if (!isEnabled)
-		ModMenuBoardClosed(theApp); // back to normal speed
+	gDragging = false;
+	gWinNow = false;
+}
+
+void ModMenuSetDifficulty(LawnApp* theApp, int theLevel)
+{
+	ModMenuEnabled(theApp);
+	gDifficulty = std::clamp(theLevel, 1, 3);
+	theApp->RegistryWriteInteger("ModDifficulty", gDifficulty);
 }
 
 bool ModMenuMouseDown(Board* theBoard, int x, int y)
 {
-	if (!IsShowing(theBoard))
+	if (!IsPlaying(theBoard))
 		return false;
 
 	if (kSpeedButton.Contains(x, y))
@@ -263,6 +277,8 @@ bool ModMenuMouseDown(Board* theBoard, int x, int y)
 		gSexyAppBase->mUpdateMultiplier = gSpeed;
 		return true;
 	}
+	if (!ModMenuEnabled(theBoard->mApp))
+		return false;
 	if (kModsButton.Contains(x, y))
 	{
 		gOpen = !gOpen;
