@@ -627,7 +627,8 @@ void Board::PickZombieWaves()
 		else if (aGameMode == GameMode::GAMEMODE_CHALLENGE_WALLNUT_BOWLING || aGameMode == GameMode::GAMEMODE_CHALLENGE_AIR_RAID ||
 				 aGameMode == GameMode::GAMEMODE_CHALLENGE_GRAVE_DANGER || aGameMode == GameMode::GAMEMODE_CHALLENGE_HIGH_GRAVITY ||
 				 aGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT || aGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS ||
-				 aGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL || aGameMode == GameMode::GAMEMODE_CHALLENGE_FOOTBALL)
+				 aGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL || aGameMode == GameMode::GAMEMODE_CHALLENGE_FOOTBALL ||
+				 aGameMode == GameMode::GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST)
 			mNumWaves = 20;
 		else if (mApp->IsStormyNightLevel() || mApp->IsLittleTroubleLevel() || mApp->IsBungeeBlitzLevel() ||
 				 aGameMode == GameMode::GAMEMODE_CHALLENGE_COLUMN || mApp->IsShovelLevel() || aGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2 ||
@@ -657,6 +658,22 @@ void Board::PickZombieWaves()
 
 			if (!aIsFinalWave)
 				continue;
+		}
+
+		// MY MOD: the test level has set waves, so every new zombie shows up quickly
+		if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST)
+		{
+			// waves 1 to 4 introduce one kind each, then they come together
+			PutZombieInWave(ZombieType::ZOMBIE_NORMAL, aWave, &aZombiePicker);
+			if (aWave == 1 || aWave >= 4)
+				PutZombieInWave(ZombieType::ZOMBIE_SNOWPEA_HEAD, aWave, &aZombiePicker);
+			if (aWave == 2 || aWave >= 4)
+				PutZombieInWave(ZombieType::ZOMBIE_ICESHROOM_HEAD, aWave, &aZombiePicker);
+			if (aWave % 3 == 0 && aWave > 0)
+				PutZombieInWave(ZombieType::ZOMBIE_GARGANTUAR, aWave, &aZombiePicker);
+			if (aWave >= 4)
+				PutZombieInWave(ZombieType::ZOMBIE_NORMAL, aWave, &aZombiePicker);
+			continue;
 		}
 
 		int& aZombiePoints = aZombiePicker.mZombiePoints;
@@ -970,6 +987,7 @@ void Board::PickBackground()
 	case GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2:
 	case GameMode::GAMEMODE_UPSELL:
 	case GameMode::GAMEMODE_INTRO:
+	case GameMode::GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST:
 		mBackground = BackgroundType::BACKGROUND_3_POOL;
 		break;
 
@@ -4879,6 +4897,10 @@ void Board::SpawnZombiesFromSky()
 void Board::SpawnZombiesFromGraves()
 {
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2)
+		return;
+
+	// MY MOD: no pool ambush in the test level, so only the listed zombies appear
+	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST)
 		return;
 
 	if (StageHasRoof())

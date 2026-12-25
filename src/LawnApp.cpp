@@ -1375,7 +1375,7 @@ bool LawnApp::UpdatePlayerProfileForFinishingLevel()
 		mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
 
 		// Page 2 wins don't unlock anything on page 1
-		if (aUnlockedNewChallenge && HasFinishedAdventure() && mGameMode != GameMode::GAMEMODE_CHALLENGE_FOOTBALL)
+		if (aUnlockedNewChallenge && HasFinishedAdventure() && mGameMode != GameMode::GAMEMODE_CHALLENGE_FOOTBALL && mGameMode != GameMode::GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST)
 		{
 			int aNumTrophies = GetNumTrophies(ChallengePage::CHALLENGE_PAGE_CHALLENGE);
 			if (aNumTrophies <= 17)

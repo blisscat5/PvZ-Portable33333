@@ -454,6 +454,7 @@ enum GameMode : int32_t
 	GAMEMODE_UPSELL,
 	GAMEMODE_INTRO,
 	GAMEMODE_CHALLENGE_FOOTBALL, // added at the end so existing save records don't shift
+	GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST, // MY MOD: test level for the new zombies
 	NUM_GAME_MODES
 };
 enum GameObjectType : int32_t
