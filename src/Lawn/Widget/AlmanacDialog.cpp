@@ -128,15 +128,16 @@ AlmanacDialog::AlmanacDialog(LawnApp* theApp) : LawnDialog(theApp, DIALOG_ALMANA
 		mZombiePageButton[i] = std::make_unique<GameButton>(AlmanacDialog::ALMANAC_BUTTON_ZOMBIE_PAGE_1 + i);
 		GameButton* aButton = mZombiePageButton[i].get();
 		aButton->SetLabel(i == 0 ? "Page 1" : "Page 2");
-		aButton->mButtonImage = Sexy::IMAGE_ALMANAC_CLOSEBUTTON;
-		aButton->mOverImage = Sexy::IMAGE_ALMANAC_CLOSEBUTTONHIGHLIGHT;
-		aButton->mDownImage = nullptr;
+		// background is drawn by DrawPageButtonBack, so the button itself only draws the label
+		aButton->mButtonImage = Sexy::IMAGE_BLANK;
+		aButton->mOverImage = Sexy::IMAGE_BLANK;
+		aButton->mDownImage = Sexy::IMAGE_BLANK;
 		aButton->SetFont(Sexy::FONT_BRIANNETOD12);
 		aButton->SetLabelColor(aColor);
 		aButton->SetLabelHiliteColor(aColor);
-		aButton->Resize(230 + 100 * i, 567, 89, 26);
+		aButton->Resize(230 + 100 * i, 567, 88, 26);
 		aButton->mParentWidget = this;
-		aButton->mTextOffsetX = -8;
+		aButton->mTextOffsetX = 0;
 		aButton->mTextOffsetY = 1;
 	}
 
@@ -663,7 +664,18 @@ void AlmanacDialog::Draw(Graphics* g)
 	mPlantButton->Draw(g);
 	mZombieButton->Draw(g);
 	for (const std::unique_ptr<GameButton>& aButton : mZombiePageButton)
+	{
+		if (!aButton->mBtnNoDraw)
+		{
+			// The close button art has a red X on its right side, so use its left half twice, mirrored
+			Image* aImage = aButton->IsMouseOver() ? Sexy::IMAGE_ALMANAC_CLOSEBUTTONHIGHLIGHT : Sexy::IMAGE_ALMANAC_CLOSEBUTTON;
+			int aHalf = aImage->GetWidth() / 2;
+			Rect aLeft(0, 0, aHalf, aImage->GetHeight());
+			g->DrawImage(aImage, aButton->mX, aButton->mY, aLeft);
+			g->DrawImageMirror(aImage, aButton->mX + aHalf, aButton->mY, aLeft);
+		}
 		aButton->Draw(g);
+	}
 }
 
 void AlmanacDialog::GetSeedPosition(SeedType theSeedType, int& x, int& y)
@@ -711,6 +723,10 @@ bool AlmanacDialog::ZombieIsShown(ZombieType theZombieType)
 	if (mApp->IsTrialStageLocked() && theZombieType > ZombieType::ZOMBIE_SNORKEL)
 		return false;
 
+	// page 2 zombies are never met in adventure mode, so always show them
+	if (IsPage2Zombie(theZombieType))
+		return true;
+
 	// the Yeti is shown once it can spawn, or earlier as a silhouette
 	if (theZombieType == ZombieType::ZOMBIE_YETI)
 		return mApp->CanSpawnYetis() || ZombieHasSilhouette(ZombieType::ZOMBIE_YETI);
@@ -755,6 +771,16 @@ bool AlmanacDialog::ZombieHasDescription(ZombieType theZombieType)
 
 void AlmanacDialog::GetZombiePosition(ZombieType theZombieType, int& x, int& y)
 {
+	for (int i = 0; i < NUM_ALMANAC_ZOMBIES_PAGE_2; i++)
+	{
+		if (gPage2Zombies[i] == theZombieType)
+		{
+			x = i % 5 * 85 + 22;
+			y = i / 5 * 80 + 86;
+			return;
+		}
+	}
+
 	if (theZombieType == ZombieType::ZOMBIE_BOSS)
 		x = 192, y = 486;
 	else
