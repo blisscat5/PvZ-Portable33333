@@ -908,6 +908,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 	}
 	case ZombieType::ZOMBIE_CACHED_POLEVAULTER_WITH_POLE:
+	case ZombieType::ZOMBIE_CACHED_HELMET:
 	case ZombieType::NUM_ZOMBIE_TYPES:
 	case ZombieType::NUM_CACHED_ZOMBIE_TYPES:
 	case ZombieType::ZOMBIE_INVALID:
