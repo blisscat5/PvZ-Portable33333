@@ -264,6 +264,9 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		ReanimShowPrefix("anim_cone", RENDER_GROUP_NORMAL);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
 		mHelmHealth = 370;
+		// MY MOD: the zombie started walking before it had its cone, so reset to normal speed
+		PickRandomSpeed();
+		UpdateAnimSpeed();
 		break;
 
 	case ZombieType::ZOMBIE_PAIL:
@@ -6791,8 +6794,8 @@ void Zombie::StartWalkAnim(int theBlendTime)
 	{
 		mVelX *= 2.0f;
 	}
-	// MY MOD: enraged flag zombie
-	if (mZombieType == ZombieType::ZOMBIE_FLAG && mShieldType == ShieldType::SHIELDTYPE_NONE)
+	// MY MOD: the flag zombie is always 2x speed
+	if (mZombieType == ZombieType::ZOMBIE_FLAG)
 	{
 		mVelX *= 2.0f;
 	}
