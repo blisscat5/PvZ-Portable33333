@@ -2317,6 +2317,11 @@ void Challenge::InitZombieWaves()
 		aList[ZOMBIE_DOLPHIN_RIDER] = true;
 		aList[ZOMBIE_POLEVAULTER] = true;
 	}
+	else if (aGameMode == GAMEMODE_CHALLENGE_FOOTBALL)
+	{
+		aList[ZOMBIE_NORMAL] = true;
+		aList[ZOMBIE_FOOTBALL] = true;
+	}
 	else if (aGameMode == GAMEMODE_CHALLENGE_POGO_PARTY)
 	{
 		aList[ZOMBIE_POGO] = true;
