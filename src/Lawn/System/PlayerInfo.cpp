@@ -306,6 +306,60 @@ void PlayerInfo::AddCoins(int theAmount)
 	mCoins = std::clamp(mCoins, 0, 99999);
 }
 
+void PlayerInfo::MaxOut()
+{
+	// Adventure finished twice, so everything including the Yeti is available
+	mLevel = 1;
+	mFinishedAdventure = 2;
+	mCoins = 99999;
+
+	mHasUnlockedMinigames = 1;
+	mHasUnlockedPuzzleMode = 1;
+	mHasUnlockedSurvivalMode = 1;
+
+	// Every one-time store item
+	for (StoreItem aItem : {
+		STORE_ITEM_PLANT_GATLINGPEA, STORE_ITEM_PLANT_TWINSUNFLOWER, STORE_ITEM_PLANT_GLOOMSHROOM,
+		STORE_ITEM_PLANT_CATTAIL, STORE_ITEM_PLANT_WINTERMELON, STORE_ITEM_PLANT_GOLD_MAGNET,
+		STORE_ITEM_PLANT_SPIKEROCK, STORE_ITEM_PLANT_COBCANNON, STORE_ITEM_PLANT_IMITATER,
+		STORE_ITEM_GOLD_WATERINGCAN, STORE_ITEM_PHONOGRAPH, STORE_ITEM_GARDENING_GLOVE,
+		STORE_ITEM_MUSHROOM_GARDEN, STORE_ITEM_WHEEL_BARROW, STORE_ITEM_POOL_CLEANER,
+		STORE_ITEM_ROOF_CLEANER, STORE_ITEM_AQUARIUM_GARDEN, STORE_ITEM_TREE_OF_WISDOM,
+		STORE_ITEM_FIRSTAID })
+	{
+		mPurchases[aItem] = 1;
+	}
+
+	mPurchases[STORE_ITEM_PACKET_UPGRADE] = 4; // 10 seed slots
+	mPurchases[STORE_ITEM_RAKE] = 3;
+	mPurchases[STORE_ITEM_STINKY_THE_SNAIL] = static_cast<uint32_t>(time(nullptr));
+	mPurchases[STORE_ITEM_FERTILIZER] = PURCHASE_COUNT_OFFSET + 20;
+	mPurchases[STORE_ITEM_BUG_SPRAY] = PURCHASE_COUNT_OFFSET + 20;
+	mPurchases[STORE_ITEM_CHOCOLATE] = PURCHASE_COUNT_OFFSET + 10;
+	mPurchases[STORE_ITEM_TREE_FOOD] = PURCHASE_COUNT_OFFSET + 10;
+	mHasSeenStinky = 1;
+	mHasWokenStinky = 1;
+	mHasSeenUpsell = 1;
+
+	// Beat every survival, mini-game and puzzle level. Endless modes start fresh.
+	for (int i = GAMEMODE_SURVIVAL_NORMAL_STAGE_1; i < NUM_GAME_MODES; i++)
+	{
+		if ((i >= GAMEMODE_SURVIVAL_ENDLESS_STAGE_1 && i <= GAMEMODE_SURVIVAL_ENDLESS_STAGE_5) ||
+			i == GAMEMODE_SCARY_POTTER_ENDLESS || i == GAMEMODE_PUZZLE_I_ZOMBIE_ENDLESS)
+			continue;
+
+		mChallengeRecords[i - 1] = 20;
+	}
+	mChallengeRecords[GAMEMODE_TREE_OF_WISDOM - 1] = 100; // tree height
+
+	// All achievements, marked as shown so they don't all pop up
+	for (int i = 0; i < 20; i++)
+	{
+		mEarnedAchievements[i] = true;
+		mShownAchievements[i] = true;
+	}
+}
+
 void PlayerInfo::ResetChallengeRecord(GameMode theGameMode)
 {
 	int aGameMode = static_cast<int>(theGameMode) - static_cast<int>(GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1);
