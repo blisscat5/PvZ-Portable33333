@@ -4468,7 +4468,7 @@ void Zombie::Update()
 			mZombieFade--;
 			if (mZombieFade == 0)
 			{
-				DieNoLoot();
+				DieWithLoot(); // MY MOD: shot zombies end here, so the newspaper grave works for them too
 			}
 		}
 
