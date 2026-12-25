@@ -5886,7 +5886,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		SexyTransform2D aMatrix;
 		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("anim_head1"), aMatrix);
 		if (aCone)
-			g->DrawImage(aCone, static_cast<int>(aMatrix.m02) + 28 - aCone->mWidth / 2, static_cast<int>(aMatrix.m12) - aCone->mHeight + 30);
+			g->DrawImage(aCone, static_cast<int>(aMatrix.m02) + 6 - aCone->mWidth / 2, static_cast<int>(aMatrix.m12) - aCone->mHeight + 2);
 	}
 
 	g->ClearClipRect();
