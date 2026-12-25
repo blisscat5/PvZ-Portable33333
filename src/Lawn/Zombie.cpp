@@ -584,6 +584,11 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	case ZombieType::ZOMBIE_FLAG:
 	{
 		mHasObject = true;
+		// MY MOD: bucket + screen door (set before walking starts)
+		mHelmType = HelmType::HELMTYPE_PAIL;
+		mHelmHealth = 1100;
+		mShieldType = ShieldType::SHIELDTYPE_DOOR;
+		mShieldHealth = 1100;
 		LoadPlainZombieReanim();
 
 		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
@@ -594,6 +599,9 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		AttachReanim(aTrackInstance->mAttachmentID, aFlagReanim, 0.0f, 0.0f);
 		aBodyReanim->mFrameBasePose = 0;
 		SetupZombatarFlagReanim(aZombatarRecordIndex);
+		ReanimShowPrefix("anim_bucket", RENDER_GROUP_NORMAL);
+		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+		AttachShield();
 
 		mPosX = WIDE_BOARD_WIDTH;
 		break;
@@ -976,6 +984,11 @@ void Zombie::ShowDoorArms(bool theShow)
 	if (aBodyReanim)
 	{
 		SetupDoorArms(aBodyReanim, theShow);
+		if (mZombieType == ZombieType::ZOMBIE_FLAG && mHasObject) // MY MOD
+		{
+			ReanimShowPrefix("anim_innerarm", RENDER_GROUP_HIDDEN);
+			ReanimShowTrack("Zombie_innerarm_screendoor", RENDER_GROUP_NORMAL);
+		}
 		if (!mHasArm)
 		{
 			ReanimShowPrefix("Zombie_outerarm_lower", RENDER_GROUP_HIDDEN);
@@ -1787,7 +1800,22 @@ void Zombie::UpdateZombiePolevaulter()
 			mZombiePhase = ZombiePhase::PHASE_POLEVAULTER_POST_VAULT;
 			mZombieAttackRect = Rect(50, 0, 20, 115);
 
-			StartWalkAnim(0);
+			// MY MOD: after the first clean jump, get the pole back once
+			// (not if a Tall-nut blocked it; mVariant remembers it was used)
+			if (!mVariant && !mApp->IsWallnutBowlingLevel() && aBodyReanim->mLoopCount > 0 && mZombieHeight == ZombieHeight::HEIGHT_ZOMBIE_NORMAL)
+			{
+				mVariant = true;
+				mHasObject = true;
+				mZombiePhase = ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT;
+				mZombieAttackRect = Rect(-29, 0, 70, 115); // reach needed to start a vault
+				PlayZombieReanim("anim_run", ReanimLoopType::REANIM_LOOP, 0, 0.0f);
+				PickRandomSpeed();
+				UpdateAnimSpeed();
+			}
+			else
+			{
+				StartWalkAnim(0);
+			}
 		}
 		else
 		{
@@ -6758,10 +6786,15 @@ void Zombie::StartWalkAnim(int theBlendTime)
 		return;
 
 	PickRandomSpeed();
-	// MY MOD: coneheads are 2x speed, and 4x once the cone is gone
-	if (mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE)
+	// MY MOD: coneheads are 2x speed only after losing the cone
+	if (mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE && mHelmType == HelmType::HELMTYPE_NONE)
 	{
-		mVelX *= (mHelmType == HelmType::HELMTYPE_NONE) ? 4.0f : 2.0f;
+		mVelX *= 2.0f;
+	}
+	// MY MOD: enraged flag zombie
+	if (mZombieType == ZombieType::ZOMBIE_FLAG && mShieldType == ShieldType::SHIELDTYPE_NONE)
+	{
+		mVelX *= 2.0f;
 	}
 	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING)
 	{
@@ -7109,6 +7142,8 @@ void Zombie::EatPlant(Plant* thePlant)
 	}
 
 	thePlant->mPlantHealth -= DAMAGE_PER_EAT;
+	if (mZombieType == ZombieType::ZOMBIE_FLAG && mShieldType == ShieldType::SHIELDTYPE_NONE) // MY MOD
+		thePlant->mPlantHealth -= DAMAGE_PER_EAT;
 	thePlant->mRecentlyEatenCountdown = 50;
 	if (mApp->IsIZombieLevel() && mJustGotShotCounter < -500)
 	{
@@ -7632,7 +7667,11 @@ int Zombie::TakeShieldDamage(int theDamage, unsigned int theDamageFlags)
 	mShieldHealth -= aDamageActual;
 	if (mShieldHealth == 0)
 	{
+		bool aFlagDoor = mZombieType == ZombieType::ZOMBIE_FLAG && mShieldType == ShieldType::SHIELDTYPE_DOOR;
 		DropShield(theDamageFlags);
+		// MY MOD: the flag zombie speeds up the moment the door breaks
+		if (aFlagDoor && !mIsEating && mHasHead && !IsDeadOrDying())
+			StartWalkAnim(20);
 		return aDamageRemaining;
 	}
 

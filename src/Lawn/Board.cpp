@@ -4393,7 +4393,7 @@ void Board::PickUpTool(GameObjectType theObjectType)
 
 void Board::MouseDown(int x, int y, int theClickCount)
 {
-	if (theClickCount > 0 && ModMenuMouseDown(x, y)) // MY MOD
+	if (theClickCount > 0 && ModMenuMouseDown(this, x, y)) // MY MOD
 	{
 		mIgnoreMouseUp = true;
 		return;
@@ -4973,6 +4973,18 @@ void Board::SpawnZombieWave()
 			else
 			{
 				AddZombie(aZombieType, mCurrentWave);
+
+				// MY MOD: twice as many zombies (but only one flag zombie)
+				if (aZombieType != ZombieType::ZOMBIE_FLAG && aZombieType != ZombieType::ZOMBIE_BUNGEE &&
+					aZombieType != ZombieType::ZOMBIE_BOBSLED && aZombieType != ZombieType::ZOMBIE_BOSS)
+				{
+					Zombie* aExtra = AddZombie(aZombieType, mCurrentWave);
+					if (aExtra)
+					{
+						aExtra->mPosX += 40.0f; // a step behind, so they don't overlap
+						aExtra->mX = static_cast<int>(aExtra->mPosX);
+					}
+				}
 			}
 		}
 	}

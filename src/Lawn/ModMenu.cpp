@@ -24,6 +24,8 @@ namespace
 	bool gPlantHp = false;
 	bool gWinNow = false;  // set by the "Complete level" button
 	int gSpeed = 1;
+	bool gEnabled = true;
+	bool gSettingLoaded = false;
 
 	// A row with mValue is an ON/OFF toggle. A row without it is a one-time button.
 	struct Row { int mTab; const char* mName; bool* mValue; };
@@ -98,6 +100,14 @@ namespace
 		g->DrawImage(IMAGE_DIALOG_HEADER, r.mX + (r.mWidth - aHeadW) / 2, r.mY, aHeadW, aHeadH);
 	}
 
+	// Only show the buttons and menu while a level is actually being played.
+	bool IsShowing(Board* theBoard)
+	{
+		return ModMenuEnabled(theBoard->mApp) &&
+			theBoard->mApp->mGameScene == GameScenes::SCENE_PLAYING &&
+			!theBoard->HasLevelAwardDropped();
+	}
+
 	void DrawHp(Graphics* g, int theHp, const Rect& theObject, const Color& theColor)
 	{
 		std::string aText = std::to_string(theHp);
@@ -113,7 +123,7 @@ namespace
 void ModMenuUpdate(Board* theBoard)
 {
 	LawnApp* aApp = theBoard->mApp;
-	if (aApp->mGameScene != GameScenes::SCENE_PLAYING || theBoard->mPaused)
+	if (!ModMenuEnabled(aApp) || aApp->mGameScene != GameScenes::SCENE_PLAYING || theBoard->mPaused)
 	{
 		gWinNow = false;
 		return;
@@ -166,6 +176,10 @@ void ModMenuUpdate(Board* theBoard)
 
 void ModMenuDraw(Board* theBoard, Graphics* g)
 {
+	if (!ModMenuEnabled(theBoard->mApp))
+		return;
+
+	// The debug HP numbers stay on between levels too.
 	g->SetFont(Sexy::FONT_BRIANNETOD12);
 
 	if (gZombieHp)
@@ -186,6 +200,10 @@ void ModMenuDraw(Board* theBoard, Graphics* g)
 			if (!aPlant->mDead)
 				DrawHp(g, aPlant->mPlantHealth, aPlant->GetPlantRect(), Color(120, 255, 120));
 	}
+
+	// The buttons and menu only show while a level is being played.
+	if (!IsShowing(theBoard))
+		return;
 
 	DrawButton(g, kSpeedButton, "SPEED " + std::to_string(gSpeed) + "x", gSpeed > 1);
 	DrawButton(g, kModsButton, "MODS", gOpen);
@@ -213,8 +231,32 @@ void ModMenuDraw(Board* theBoard, Graphics* g)
 	}
 }
 
-bool ModMenuMouseDown(int x, int y)
+bool ModMenuEnabled(LawnApp* theApp)
 {
+	if (!gSettingLoaded)
+	{
+		theApp->RegistryReadBoolean("ModMenu", &gEnabled);
+		theApp->RegistryReadBoolean("ModZombieHp", &gZombieHp);
+		theApp->RegistryReadBoolean("ModPlantHp", &gPlantHp);
+		gSettingLoaded = true;
+	}
+	return gEnabled;
+}
+
+void ModMenuSetEnabled(LawnApp* theApp, bool isEnabled)
+{
+	gEnabled = isEnabled;
+	gSettingLoaded = true;
+	theApp->RegistryWriteBoolean("ModMenu", isEnabled);
+	if (!isEnabled)
+		ModMenuBoardClosed(theApp); // back to normal speed
+}
+
+bool ModMenuMouseDown(Board* theBoard, int x, int y)
+{
+	if (!IsShowing(theBoard))
+		return false;
+
 	if (kSpeedButton.Contains(x, y))
 	{
 		gSpeed = gSpeed % 3 + 1; // 1, 2, 3, then back to 1
@@ -245,7 +287,11 @@ bool ModMenuMouseDown(int x, int y)
 		if (aRow.mTab == gTab && RowRect(aSlot++).Contains(x, y))
 		{
 			if (aRow.mValue)
+			{
 				*aRow.mValue = !*aRow.mValue;
+				theBoard->mApp->RegistryWriteBoolean("ModZombieHp", gZombieHp);
+				theBoard->mApp->RegistryWriteBoolean("ModPlantHp", gPlantHp);
+			}
 			else
 				gWinNow = true;
 			return true;
