@@ -333,6 +333,8 @@ void AwardScreen::Draw(Graphics* g)
 					aMsgChar = "[UNLOCKED_VASEBREAKER_LEVEL]";
 				else if (mApp->IsPuzzleMode())
 					aMsgChar = "[UNLOCKED_I_ZOMBIE_LEVEL]";
+				else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_FOOTBALL)
+					aMsgChar = "You beat Football Frenzy!";
 				else
 					aMsgChar = mApp->GetNumTrophies(CHALLENGE_PAGE_CHALLENGE) <= 17 ? "[CHALLENGE_UNLOCKED]" : "[GET_MORE_TROPHIES]";
 

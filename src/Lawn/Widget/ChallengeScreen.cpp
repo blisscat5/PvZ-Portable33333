@@ -108,7 +108,8 @@ constinit const ChallengeDefinition gChallengeDefs[NUM_CHALLENGE_MODES] = {
 	{ .mChallengeMode = GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_9, .mChallengeIconIndex = 11, .mPage = ChallengePage::CHALLENGE_PAGE_PUZZLE, .mRow = 3, .mCol = 3, .mChallengeName = "[I_ZOMBIE_9]" },
 	{ .mChallengeMode = GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_ENDLESS, .mChallengeIconIndex = 11, .mPage = ChallengePage::CHALLENGE_PAGE_PUZZLE, .mRow = 3, .mCol = 4, .mChallengeName = "[I_ZOMBIE_ENDLESS]" },
 	{ .mChallengeMode = GameMode::GAMEMODE_UPSELL, .mChallengeIconIndex = 10, .mPage = ChallengePage::CHALLENGE_PAGE_LIMBO, .mRow = 3, .mCol = 4, .mChallengeName = "Upsell" },
-	{ .mChallengeMode = GameMode::GAMEMODE_INTRO, .mChallengeIconIndex = 10, .mPage = ChallengePage::CHALLENGE_PAGE_LIMBO, .mRow = 2, .mCol = 3, .mChallengeName = "Intro" }
+	{ .mChallengeMode = GameMode::GAMEMODE_INTRO, .mChallengeIconIndex = 10, .mPage = ChallengePage::CHALLENGE_PAGE_LIMBO, .mRow = 2, .mCol = 3, .mChallengeName = "Intro" },
+	{ .mChallengeMode = GameMode::GAMEMODE_CHALLENGE_FOOTBALL, .mChallengeIconIndex = 0, .mPage = ChallengePage::CHALLENGE_PAGE_CHALLENGE_2, .mRow = 0, .mCol = 0, .mChallengeName = "Football Frenzy" }
 };
 
 ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage)
@@ -143,14 +144,16 @@ ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage)
 		if (aPageIdx == CHALLENGE_PAGE_LIMBO)
 			aPageButton->mLabel = mApp->GetString("LIMBO_PAGE_BUTTON", "Limbo Page");
 		else
-			aPageButton->mLabel = PvzpReplaceNumberString("[PAGE_X]", "{PAGE}", aPageIdx);
+			aPageButton->mLabel = PvzpReplaceNumberString("[PAGE_X]", "{PAGE}", aPageIdx == CHALLENGE_PAGE_CHALLENGE_2 ? 2 : aPageIdx);
 		aPageButton->mButtonImage = Sexy::IMAGE_BLANK;
 		aPageButton->mOverImage = Sexy::IMAGE_BLANK;
 		aPageButton->mDownImage = Sexy::IMAGE_BLANK;
 		aPageButton->SetFont(Sexy::FONT_BRIANNETOD12);
 		aPageButton->SetLabelColor(Color(255, 240, 0));
 		aPageButton->SetLabelHiliteColor(Color(220, 220, 0));
-		aPageButton->Resize(200 + 100 * aPageIdx, 540, 100, 75);
+		// Mini-game pages 1 and 2 sit side by side, with Limbo after them
+		int aButtonX = aPageIdx == CHALLENGE_PAGE_CHALLENGE_2 ? 400 : aPageIdx == CHALLENGE_PAGE_LIMBO ? 500 : 200 + 100 * aPageIdx;
+		aPageButton->Resize(aButtonX, 540, 100, 75);
 	}
 
 	for (int aChallengeMode = 0; aChallengeMode < NUM_CHALLENGE_MODES; aChallengeMode++)
@@ -160,7 +163,7 @@ ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage)
 		ButtonWidget* aChallengeButton = mChallengeButtons[aChallengeMode].get();
 		aChallengeButton->mDoFinger = true;
 		aChallengeButton->mFrameNoDraw = true;
-		if (aChlDef.mPage == CHALLENGE_PAGE_CHALLENGE || aChlDef.mPage == CHALLENGE_PAGE_LIMBO || aChlDef.mPage == CHALLENGE_PAGE_PUZZLE)
+		if (aChlDef.mPage == CHALLENGE_PAGE_CHALLENGE || aChlDef.mPage == CHALLENGE_PAGE_LIMBO || aChlDef.mPage == CHALLENGE_PAGE_PUZZLE || aChlDef.mPage == CHALLENGE_PAGE_CHALLENGE_2)
 			aChallengeButton->Resize(38 + aChlDef.mCol * 155, 93 + aChlDef.mRow * 119, 104, 115);
 		else
 			aChallengeButton->Resize(38 + aChlDef.mCol * 155, 125 + aChlDef.mRow * 145, 104, 115);
@@ -325,7 +328,7 @@ int ChallengeScreen::MoreTrophiesNeeded(int theChallengeIndex)
 		else
 		{
 			int aNumTrophies = mApp->GetNumTrophies(aDef.mPage);
-			if (aDef.mPage == CHALLENGE_PAGE_LIMBO)
+			if (aDef.mPage == CHALLENGE_PAGE_LIMBO || aDef.mPage == CHALLENGE_PAGE_CHALLENGE_2)
 			{
 				return 0;
 			}
@@ -360,7 +363,10 @@ void ChallengeScreen::UpdateButtons()
 	const bool aCheatPagingEnabled =
 		mApp->mCheatKeys &&
 		(mPageIndex == CHALLENGE_PAGE_CHALLENGE ||
+		 mPageIndex == CHALLENGE_PAGE_CHALLENGE_2 ||
 		 mPageIndex == CHALLENGE_PAGE_LIMBO);
+
+	const bool aOnMiniGames = mPageIndex == CHALLENGE_PAGE_CHALLENGE || mPageIndex == CHALLENGE_PAGE_CHALLENGE_2;
 
 	for (int aPage = 0; aPage < MAX_CHALLANGE_PAGES; aPage++)
 	{
@@ -368,7 +374,7 @@ void ChallengeScreen::UpdateButtons()
 		const bool aIsCurrentPage = aPage == mPageIndex;
 
 		aPageButton->SetVisible(
-			(aPage == CHALLENGE_PAGE_CHALLENGE && aCheatPagingEnabled) ||
+			((aPage == CHALLENGE_PAGE_CHALLENGE || aPage == CHALLENGE_PAGE_CHALLENGE_2) && (aOnMiniGames || aCheatPagingEnabled)) ||
 			(aPage == CHALLENGE_PAGE_LIMBO &&
 			 (aCheatPagingEnabled || mLimboPageUnlocked)));
 
@@ -571,7 +577,7 @@ void ChallengeScreen::Draw(Graphics* g)
 	PvzpDrawString(g, aTitleString, 400, 58, Sexy::FONT_HOUSEOFTERROR28, Color(220, 220, 220), DS_ALIGN_CENTER);
 
 	int aTrophiesGot = mApp->GetNumTrophies(mPageIndex);
-	int aTrophiesTotal = mPageIndex == CHALLENGE_PAGE_SURVIVAL ? 10 : mPageIndex == CHALLENGE_PAGE_CHALLENGE ? 20 : mPageIndex == CHALLENGE_PAGE_PUZZLE ? 18 : 0;
+	int aTrophiesTotal = mPageIndex == CHALLENGE_PAGE_SURVIVAL ? 10 : mPageIndex == CHALLENGE_PAGE_CHALLENGE ? 20 : mPageIndex == CHALLENGE_PAGE_PUZZLE ? 18 : mPageIndex == CHALLENGE_PAGE_CHALLENGE_2 ? 1 : 0;
 	if (aTrophiesTotal > 0)
 	{
 		std::string aTrophyString = std::format("{}/{}", aTrophiesGot, aTrophiesTotal);
