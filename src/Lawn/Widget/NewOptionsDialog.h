@@ -50,6 +50,7 @@ protected:
 		NewOptionsDialog_Fullscreen,
 		NewOptionsDialog_HardwareAcceleration,
 		NewOptionsDialog_ModMenu, // MY MOD
+		NewOptionsDialog_Difficulty, // MY MOD
 	};
 
 public:
@@ -59,6 +60,7 @@ public:
 	std::unique_ptr<Sexy::Checkbox>		mFullscreenCheckbox;
 	std::unique_ptr<Sexy::Checkbox>		mHardwareAccelerationCheckbox;
 	std::unique_ptr<Sexy::Checkbox>		mModMenuCheckbox; // MY MOD
+	std::unique_ptr<Sexy::Slider>		mDifficultySlider; // MY MOD
 	std::unique_ptr<LawnStoneButton>	mAlmanacButton;
 	std::unique_ptr<LawnStoneButton>	mBackToMainButton;
 	std::unique_ptr<LawnStoneButton>	mRestartButton;

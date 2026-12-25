@@ -79,6 +79,9 @@ NewOptionsDialog::NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector) :
 	mFullscreenCheckbox = MakeNewCheckbox(NewOptionsDialog::NewOptionsDialog_Fullscreen, this, theApp->IsFullscreen());
 	mHardwareAccelerationCheckbox = MakeNewCheckbox(NewOptionsDialog::NewOptionsDialog_HardwareAcceleration, this, theApp->Is3DAccelerated());
 	mModMenuCheckbox = MakeNewCheckbox(NewOptionsDialog::NewOptionsDialog_ModMenu, this, ModMenuEnabled(theApp)); // MY MOD
+	// MY MOD: difficulty slider with three stops
+	mDifficultySlider = std::make_unique<Slider>(IMAGE_OPTIONS_SLIDERSLOT, IMAGE_OPTIONS_SLIDERKNOB2, NewOptionsDialog::NewOptionsDialog_Difficulty, this);
+	mDifficultySlider->SetValue((ModDifficulty(theApp) - 1) / 2.0);
 
 	if (mFromGameSelector)
 	{
@@ -132,6 +135,7 @@ void NewOptionsDialog::AddedToManager(Sexy::WidgetManager* theWidgetManager)
 	AddWidget(mHardwareAccelerationCheckbox.get());
 	AddWidget(mFullscreenCheckbox.get());
 	AddWidget(mModMenuCheckbox.get()); // MY MOD
+	AddWidget(mDifficultySlider.get()); // MY MOD
 	AddWidget(mBackToGameButton.get());
 }
 
@@ -143,6 +147,7 @@ void NewOptionsDialog::RemovedFromManager(Sexy::WidgetManager* theWidgetManager)
 	RemoveWidget(mSfxVolumeSlider.get());
 	RemoveWidget(mFullscreenCheckbox.get());
 	RemoveWidget(mModMenuCheckbox.get()); // MY MOD
+	RemoveWidget(mDifficultySlider.get()); // MY MOD
 	RemoveWidget(mHardwareAccelerationCheckbox.get());
 	RemoveWidget(mBackToMainButton.get());
 	RemoveWidget(mBackToGameButton.get());
@@ -152,14 +157,15 @@ void NewOptionsDialog::RemovedFromManager(Sexy::WidgetManager* theWidgetManager)
 void NewOptionsDialog::Resize(int theX, int theY, int theWidth, int theHeight)
 {
 	Dialog::Resize(theX, theY, theWidth, theHeight);
-	mMusicVolumeSlider->Resize(199, 106, 135, 40);
-	mSfxVolumeSlider->Resize(199, 130, 135, 40);
-	mHardwareAccelerationCheckbox->Resize(283, 155, 46, 45);
-	mFullscreenCheckbox->Resize(284, 181, 46, 45);
-	mModMenuCheckbox->Resize(284, 207, 46, 45); // MY MOD
-	mAlmanacButton->Resize(107, 241, 209, 46);
-	mRestartButton->Resize(mAlmanacButton->mX, mAlmanacButton->mY + 43, 209, 46);
-	mBackToMainButton->Resize(mRestartButton->mX, mRestartButton->mY + 43, 209, 46);
+	mMusicVolumeSlider->Resize(199, 102, 135, 40);
+	mSfxVolumeSlider->Resize(199, 124, 135, 40);
+	mHardwareAccelerationCheckbox->Resize(283, 146, 46, 45);
+	mFullscreenCheckbox->Resize(284, 169, 46, 45);
+	mModMenuCheckbox->Resize(284, 192, 46, 45); // MY MOD
+	mDifficultySlider->Resize(199, 213, 135, 40); // MY MOD
+	mAlmanacButton->Resize(107, 250, 209, 46);
+	mRestartButton->Resize(mAlmanacButton->mX, mAlmanacButton->mY + 41, 209, 46);
+	mBackToMainButton->Resize(mRestartButton->mX, mRestartButton->mY + 41, 209, 46);
 	mBackToGameButton->Resize(30, 381, mBackToGameButton->mWidth, mBackToGameButton->mHeight);
 
 	if (mFromGameSelector)
@@ -169,6 +175,7 @@ void NewOptionsDialog::Resize(int theX, int theY, int theWidth, int theHeight)
 		mHardwareAccelerationCheckbox->mY += 15;
 		mFullscreenCheckbox->mY += 20;
 		mModMenuCheckbox->mY += 25; // MY MOD
+		mDifficultySlider->mY += 30; // MY MOD
 	}
 
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM)
@@ -199,11 +206,12 @@ void NewOptionsDialog::Draw(Sexy::Graphics* g)
 	float aFontScale = static_cast<float>(mApp->GetDouble("OPTION_DLG_LABEL_FONT_SCALE", 1.0));
 	if (aFontScale != 1.0f)
 		g->SetScale(aFontScale, aFontScale, 0.0f, 0.0f);
-	PvzpDrawString(g, mApp->GetString("OPTIONS_MUSIC_LABEL", "Music"), aSliderLabelsX, 130 + aMusicOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
-	PvzpDrawString(g, mApp->GetString("OPTIONS_SOUNDFX", "Sound FX"), aSliderLabelsX, 154 + aSfxOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
-	PvzpDrawString(g, mApp->GetString("OPTIONS_3D_ACCELERATION", "3D Acceleration"), aCheckboxLabelsX, 177 + a3DAccelOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
-	PvzpDrawString(g, mApp->GetString("OPTIONS_FULL_SCREEN", "Full Screen"), aCheckboxLabelsX, 204 + aFullScreenOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
-	PvzpDrawString(g, "Mod Menu", aCheckboxLabelsX, 230 + (mFromGameSelector ? 25 : 0), FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT); // MY MOD
+	PvzpDrawString(g, mApp->GetString("OPTIONS_MUSIC_LABEL", "Music"), aSliderLabelsX, 126 + aMusicOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
+	PvzpDrawString(g, mApp->GetString("OPTIONS_SOUNDFX", "Sound FX"), aSliderLabelsX, 148 + aSfxOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
+	PvzpDrawString(g, mApp->GetString("OPTIONS_3D_ACCELERATION", "3D Acceleration"), aCheckboxLabelsX, 168 + a3DAccelOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
+	PvzpDrawString(g, mApp->GetString("OPTIONS_FULL_SCREEN", "Full Screen"), aCheckboxLabelsX, 191 + aFullScreenOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
+	PvzpDrawString(g, "Mod Menu", aCheckboxLabelsX, 214 + (mFromGameSelector ? 25 : 0), FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT); // MY MOD
+	PvzpDrawString(g, "Difficulty " + std::to_string(ModDifficulty(mApp)), aSliderLabelsX, 237 + (mFromGameSelector ? 30 : 0), FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT); // MY MOD
 	if (aFontScale != 1.0f)
 		g->SetScale(1.0f, 1.0f, 0.0f, 0.0f);
 }
@@ -216,6 +224,15 @@ void NewOptionsDialog::SliderVal(int theId, double theVal)
 		mApp->SetMusicVolume(theVal);
 		mApp->mSoundSystem->RehookupSoundWithMusicVolume();
 		break;
+
+	case NewOptionsDialog::NewOptionsDialog_Difficulty: // MY MOD
+	{
+		int aLevel = static_cast<int>(theVal * 2.0 + 0.5) + 1; // nearest of 1, 2, 3
+		ModMenuSetDifficulty(mApp, aLevel);
+		mDifficultySlider->SetValue((aLevel - 1) / 2.0);
+		MarkDirty();
+		break;
+	}
 
 	case NewOptionsDialog::NewOptionsDialog_SoundVolume:
 		mApp->SetSfxVolume(theVal * 0.65);
