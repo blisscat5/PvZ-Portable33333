@@ -112,6 +112,7 @@ public:
 
 	void                Reset();
 	void     AddCoins(int theAmount);
+	void                MaxOut();
 	void                SyncSummary(DataSync& theSync);
 	void                SyncDetails(DataSync& theSync);
 	void                DeleteUserFiles();
