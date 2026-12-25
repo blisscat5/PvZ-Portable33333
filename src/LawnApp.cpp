@@ -1374,7 +1374,8 @@ bool LawnApp::UpdatePlayerProfileForFinishingLevel()
 		aUnlockedNewChallenge = !HasBeatenChallenge(mGameMode);
 		mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
 
-		if (aUnlockedNewChallenge && HasFinishedAdventure())
+		// Page 2 wins don't unlock anything on page 1
+		if (aUnlockedNewChallenge && HasFinishedAdventure() && mGameMode != GameMode::GAMEMODE_CHALLENGE_FOOTBALL)
 		{
 			int aNumTrophies = GetNumTrophies(ChallengePage::CHALLENGE_PAGE_CHALLENGE);
 			if (aNumTrophies <= 17)
