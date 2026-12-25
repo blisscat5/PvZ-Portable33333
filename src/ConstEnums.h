@@ -1378,6 +1378,7 @@ enum ZombieType : int32_t
 	ZOMBIE_REDEYE_GARGANTUAR,
 	NUM_ZOMBIE_TYPES,
 	ZOMBIE_CACHED_POLEVAULTER_WITH_POLE,
+	ZOMBIE_CACHED_HELMET, // almanac only: a basic zombie in a football helmet
 	NUM_CACHED_ZOMBIE_TYPES
 };
 
