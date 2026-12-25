@@ -472,6 +472,66 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 		aDescription = "[NOT_ENCOUNTERED_YET]";
 		aAlign = DS_ALIGN_CENTER_VERTICAL_MIDDLE;
 	}
+
+	// MY MOD: show each changed zombie's gimmick (edit the text here)
+	if (ZombieHasDescription(mSelectedZombie))
+	{
+		const char* aGimmick = nullptr;
+		switch (mSelectedZombie)
+		{
+		case ZombieType::ZOMBIE_NORMAL:
+			aGimmick = "May spawn as a zombotany zombie.\n\nDifficulty 1: 5% Peashooter\nDifficulty 2: 10% Peashooter\nDifficulty 3: 20% Peashooter or Wall-nut";
+			break;
+		case ZombieType::ZOMBIE_TRAFFIC_CONE:
+			aGimmick = "Moves twice as fast once his cone falls off.";
+			break;
+		case ZombieType::ZOMBIE_FLAG:
+			aGimmick = "Wears a bucket, carries a screen door and always moves at double speed.\n\nOnce the door breaks, he is enraged and chews twice as hard.";
+			break;
+		case ZombieType::ZOMBIE_POLEVAULTER:
+			aGimmick = "Gets his pole back after the first jump, so he can vault twice.\n\nA Tall-nut still stops him.";
+			break;
+		case ZombieType::ZOMBIE_DOOR:
+			aGimmick = "A Wall-nut head behind a screen door.\n\nInstant kills only break the door, and do nothing once it is gone. Can be chilled but never frozen.";
+			break;
+		case ZombieType::ZOMBIE_FOOTBALL:
+			aGimmick = "Every 10 seconds, gives a football helmet to a basic zombie, then a Conehead, then a Buckethead.\n\nWith none around, he calls in a new Helmet zombie.";
+			break;
+		case ZombieType::ZOMBIE_PAIL:
+			aGimmick = "When damage knocks his bucket off, he lunges to the nearest plant ahead and hits it for 300.";
+			break;
+		case ZombieType::ZOMBIE_NEWSPAPER:
+			aGimmick = "Wears a cone.\n\nOn death he leaves a gravestone that crushes plants. If a grave is already there, a Buckethead rises.";
+			break;
+		default:
+			break;
+		}
+		if (aGimmick)
+			aDescription = std::string("{KEYWORD}Gimmick:{STAT}\n") + aGimmick;
+	}
+
+	// MY MOD: show real health instead of the vague "Toughness" rating
+	if (ZombieHasDescription(mSelectedZombie) && mZombie && mZombie->mZombieType == mSelectedZombie)
+	{
+		// body + hat + held shield + balloon, read from the zombie on display
+		int aHealth = mZombie->mBodyHealth + mZombie->mHelmHealth + mZombie->mShieldHealth + mZombie->mFlyingHealth;
+		std::string aStat = "Health:{STAT} " + std::to_string(aHealth);
+		size_t aStart = aDescription.find("Toughness");
+		if (aStart == std::string::npos)
+		{
+			aDescription = "{KEYWORD}" + aStat + "\n" + aDescription;
+		}
+		else
+		{
+			// Swap out the rest of that line, keeping any colour tags at its end
+			size_t aEnd = aDescription.find('\n', aStart);
+			if (aEnd == std::string::npos)
+				aEnd = aDescription.size();
+			while (aEnd > aStart && aDescription[aEnd - 1] == '}')
+				aEnd = aDescription.rfind('{', aEnd - 1);
+			aDescription.replace(aStart, aEnd - aStart, aStat);
+		}
+	}
 	for (PvzpStringListFormat& aFormat : gLawnStringFormats)
 	{
 		if (TestBit(aFormat.mFormatFlags, PvzpStringFormatFlag::PVZP_FORMAT_HIDE_UNTIL_MAGNETSHROOM))
