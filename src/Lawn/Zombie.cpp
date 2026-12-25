@@ -628,6 +628,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mShieldHealth = 150;
 		mVariant = false;
 		AttachShield();
+		mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE; // MY MOD
+		mHelmHealth = 370;
 		break;
 
 	case ZombieType::ZOMBIE_BALLOON:
@@ -3101,6 +3103,52 @@ void Zombie::UpdateZombieRiseFromGrave()
 			ReanimIgnoreClipRect("Zombie_whitewater", true);
 			ReanimIgnoreClipRect("Zombie_outerarm_hand", true);
 			ReanimIgnoreClipRect("Zombie_innerarm3", true);
+		}
+		else if (!mApp->IsWhackAZombieLevel())
+		{
+			// MY MOD: rising from a grave wipes special moves and timers, so set them up again
+			switch (mZombieType)
+			{
+			case ZombieType::ZOMBIE_POLEVAULTER:
+				mZombiePhase = ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT;
+				PlayZombieReanim("anim_run", ReanimLoopType::REANIM_LOOP, 0, 0.0f);
+				PickRandomSpeed();
+				UpdateAnimSpeed();
+				break;
+			case ZombieType::ZOMBIE_NEWSPAPER:
+				if (mShieldType == ShieldType::SHIELDTYPE_NEWSPAPER)
+					mZombiePhase = ZombiePhase::PHASE_NEWSPAPER_READING;
+				break;
+			case ZombieType::ZOMBIE_LADDER:
+				if (mShieldType == ShieldType::SHIELDTYPE_LADDER)
+				{
+					mZombiePhase = ZombiePhase::PHASE_LADDER_CARRYING;
+					StartWalkAnim(0);
+				}
+				break;
+			case ZombieType::ZOMBIE_DANCER:
+				mZombiePhase = ZombiePhase::PHASE_DANCER_DANCING_IN;
+				mVelX = 0.5f;
+				mPhaseCounter = 100 + Rand(12);
+				PlayZombieReanim("anim_moonwalk", ReanimLoopType::REANIM_LOOP, 0, 24.0f);
+				break;
+			case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
+				mZombiePhase = ZombiePhase::PHASE_JACK_IN_THE_BOX_RUNNING;
+				mPhaseCounter = static_cast<int>((450 + Rand(300)) / mVelX) * ZOMBIE_LIMP_SPEED_FACTOR;
+				break;
+			case ZombieType::ZOMBIE_JALAPENO_HEAD:
+				mPhaseCounter = static_cast<int>((275 + Rand(175)) / mVelX) * ZOMBIE_LIMP_SPEED_FACTOR;
+				break;
+			case ZombieType::ZOMBIE_SQUASH_HEAD:
+				mZombiePhase = ZombiePhase::PHASE_SQUASH_PRE_LAUNCH;
+				break;
+			case ZombieType::ZOMBIE_PEA_HEAD:
+			case ZombieType::ZOMBIE_GATLING_HEAD:
+				mPhaseCounter = 150;
+				break;
+			default:
+				break;
+			}
 		}
 	}
 }
@@ -5829,6 +5877,18 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		aBodyReanim->DrawRenderGroup(g, RENDER_GROUP_ZOMBATAR_HEAD);
 	}
 
+	// MY MOD: cone on the newspaper zombie's head, cracking as it takes damage
+	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE &&
+		aBodyReanim->TrackExists("anim_head1"))
+	{
+		int aDamage = GetHelmDamageIndex();
+		Image* aCone = aDamage == 0 ? IMAGE_REANIM_ZOMBIE_CONE1 : aDamage == 1 ? IMAGE_REANIM_ZOMBIE_CONE2 : IMAGE_REANIM_ZOMBIE_CONE3;
+		SexyTransform2D aMatrix;
+		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("anim_head1"), aMatrix);
+		if (aCone)
+			g->DrawImage(aCone, static_cast<int>(aMatrix.m02) + 28 - aCone->mWidth / 2, static_cast<int>(aMatrix.m12) - aCone->mHeight + 30);
+	}
+
 	g->ClearClipRect();
 }
 
@@ -7369,6 +7429,30 @@ void Zombie::DropLoot()
 
 void Zombie::DieWithLoot()
 {
+	// MY MOD: the newspaper zombie leaves a gravestone behind
+	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && !mDead && IsOnBoard() && !mMindControlled &&
+		!mBoard->StageHasPool() && !mBoard->StageHasRoof() && mFromWave >= 0)
+	{
+		int aCol = std::clamp(static_cast<int>((mPosX - 15.0f) / 80.0f + 0.5f), 0, 8);
+		if (mBoard->GetGraveStoneAt(aCol, mRow))
+		{
+			Zombie* aRiser = mBoard->AddZombieInRow(ZombieType::ZOMBIE_PAIL, mRow, mBoard->mCurrentWave);
+			if (aRiser)
+				aRiser->RiseFromGrave(aCol, mRow);
+		}
+		else if (mBoard->CanAddGraveStoneAt(aCol, mRow))
+		{
+			mBoard->AddAGraveStone(aCol, mRow);
+			// The grave crushes whatever was planted there
+			for (Plant* aPlant : mBoard->mPlants)
+			{
+				if (!aPlant->mDead && aPlant->mPlantCol == aCol && aPlant->mRow == mRow)
+					aPlant->Die();
+			}
+			mApp->PlayFoley(FoleyType::FOLEY_GRAVESTONE_RUMBLE);
+		}
+	}
+
 	DieNoLoot();
 	DropLoot();
 }
@@ -7729,7 +7813,8 @@ void Zombie::DropHelm(unsigned int theDamageFlags)
 	ParticleEffect aEffect = ParticleEffect::PARTICLE_NONE;
 	if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE)
 	{
-		GetTrackPosition("anim_cone", aPosX, aPosY);
+		// MY MOD: the newspaper zombie has no cone track
+		GetTrackPosition(mZombieType == ZombieType::ZOMBIE_NEWSPAPER ? "anim_head1" : "anim_cone", aPosX, aPosY);
 		ReanimShowPrefix("anim_cone", RENDER_GROUP_HIDDEN);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_NORMAL);
 		aEffect = ParticleEffect::PARTICLE_ZOMBIE_TRAFFIC_CONE;
@@ -7826,11 +7911,11 @@ int Zombie::TakeHelmDamage(int theDamage, unsigned int theDamageFlags)
 	if (aDamageIndexBeforeDamage != aDamageIndexAfterDamage)
 	{
 		Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
-		if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && aDamageIndexAfterDamage == 1 && aBodyReanim)
+		if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && aDamageIndexAfterDamage == 1 && aBodyReanim && aBodyReanim->TrackExists("anim_cone"))
 		{
 			aBodyReanim->SetImageOverride("anim_cone", IMAGE_REANIM_ZOMBIE_CONE2);
 		}
-		else if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && aDamageIndexAfterDamage == 2 && aBodyReanim)
+		else if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && aDamageIndexAfterDamage == 2 && aBodyReanim && aBodyReanim->TrackExists("anim_cone"))
 		{
 			aBodyReanim->SetImageOverride("anim_cone", IMAGE_REANIM_ZOMBIE_CONE3);
 		}

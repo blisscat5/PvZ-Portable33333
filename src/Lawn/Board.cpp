@@ -4900,6 +4900,17 @@ void Board::SpawnZombiesFromGraves()
 		}
 
 		ZombieType aZombieType = PickGraveRisingZombieType();
+		if (Rand(100) < 20) // MY MOD: 20% chance of a special zombie from a grave
+		{
+			const ZombieType aSpecials[] = {
+				ZombieType::ZOMBIE_NEWSPAPER, ZombieType::ZOMBIE_POLEVAULTER, ZombieType::ZOMBIE_DOOR,
+				ZombieType::ZOMBIE_FOOTBALL, ZombieType::ZOMBIE_DANCER, ZombieType::ZOMBIE_JACK_IN_THE_BOX,
+				ZombieType::ZOMBIE_LADDER, ZombieType::ZOMBIE_PEA_HEAD, ZombieType::ZOMBIE_WALLNUT_HEAD,
+				ZombieType::ZOMBIE_GATLING_HEAD, ZombieType::ZOMBIE_TALLNUT_HEAD,
+				ZombieType::ZOMBIE_JALAPENO_HEAD, ZombieType::ZOMBIE_SQUASH_HEAD,
+			};
+			aZombieType = aSpecials[Rand(13)];
+		}
 		Zombie* aZombie = AddZombie(aZombieType, mCurrentWave);
 		if (aZombie == nullptr)
 		{
@@ -4979,7 +4990,7 @@ void Board::SpawnZombieWave()
 				{
 					int aRow = PickRowForNewZombie(aZombieType);
 					int aDifficulty = ModDifficulty(mApp);
-					int aChance = aDifficulty == 3 ? 10 : aDifficulty == 2 ? 5 : 3;
+					int aChance = aDifficulty == 3 ? 20 : aDifficulty == 2 ? 10 : 5;
 					if (mPlantRow[aRow] != PlantRowType::PLANTROW_POOL && Rand(100) < aChance)
 					{
 						// Difficulty 3: half of them are Wall-nut heads
@@ -4995,7 +5006,9 @@ void Board::SpawnZombieWave()
 		}
 	}
 
-	if (mCurrentWave == mNumWaves - 1 && !mApp->IsContinuousChallenge())
+	// MY MOD: grave ambush on every flag wave, not just the last wave
+	if ((mCurrentWave == mNumWaves - 1 && !mApp->IsContinuousChallenge()) ||
+		(IsFlagWave(mCurrentWave) && !StageHasPool() && !StageHasRoof()))
 	{
 		mRiseFromGraveCounter = 200;
 	}
