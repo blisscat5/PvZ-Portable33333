@@ -262,6 +262,30 @@ std::unique_ptr<MemoryImage> ReanimatorCache::MakeCachedZombieFrame(ZombieType t
 	Graphics aMemoryGraphics(aMemoryImage.get());
 	aMemoryGraphics.SetLinearBlend(true);
 
+	// Page 2 almanac zombies have plant heads or extra gear, so take a picture of a real one
+	if (theZombieType == ZombieType::ZOMBIE_CACHED_HELMET ||
+		(theZombieType > ZombieType::ZOMBIE_BOSS && theZombieType < ZombieType::NUM_ZOMBIE_TYPES))
+	{
+		bool aHelmet = theZombieType == ZombieType::ZOMBIE_CACHED_HELMET;
+		ZombieType aRealType = aHelmet ? ZombieType::ZOMBIE_NORMAL : theZombieType;
+		Zombie::PreloadZombieResources(aRealType);
+
+		auto aZombie = std::make_unique<Zombie>();
+		aZombie->mBoard = nullptr;
+		aZombie->ZombieInitialize(0, aRealType, false, nullptr, Zombie::ZOMBIE_WAVE_UI);
+		if (aHelmet)
+			aZombie->ModConvertToHelmet();
+		aZombie->mPosX = 40.0f;
+		aZombie->mPosY = 40.0f;
+		aZombie->Update(); // moves it into place, along with any attached head
+
+		Graphics aZombieGraphics(aMemoryGraphics);
+		aZombie->BeginDraw(&aZombieGraphics);
+		aZombie->Draw(&aZombieGraphics);
+		aZombie->DieNoLoot();
+		return aMemoryImage;
+	}
+
 	ZombieType aUseZombieType = theZombieType;
 	if (theZombieType == ZombieType::ZOMBIE_CACHED_POLEVAULTER_WITH_POLE)
 	{
