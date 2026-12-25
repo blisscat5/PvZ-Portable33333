@@ -28,6 +28,7 @@
 
 constexpr const int NUM_ALMANAC_SEEDS = 49;
 constexpr const int NUM_ALMANAC_ZOMBIES = 26;
+constexpr const int NUM_ALMANAC_ZOMBIES_PAGE_2 = 8;
 
 constexpr const float			ALMANAC_PLANT_POSITION_X		= 578.0f;
 constexpr const float			ALMANAC_PLANT_POSITION_Y		= 140.0f;
@@ -51,7 +52,9 @@ private:
 		ALMANAC_BUTTON_CLOSE = 0,
 		ALMANAC_BUTTON_PLANT = 1,
 		ALMANAC_BUTTON_ZOMBIE = 2,
-		ALMANAC_BUTTON_INDEX = 3
+		ALMANAC_BUTTON_INDEX = 3,
+		ALMANAC_BUTTON_ZOMBIE_PAGE_1 = 4,
+		ALMANAC_BUTTON_ZOMBIE_PAGE_2 = 5
 	};
 
 public:
@@ -60,6 +63,8 @@ public:
 	std::unique_ptr<GameButton>	mIndexButton;
 	std::unique_ptr<GameButton>	mPlantButton;
 	std::unique_ptr<GameButton>	mZombieButton;
+	std::unique_ptr<GameButton>	mZombiePageButton[2];
+	int							mZombiePage;
 	AlmanacPage					mOpenPage;
 	Reanimation*				mReanim[4];
 	SeedType					mSelectedSeed;
@@ -95,6 +100,8 @@ public:
 //	virtual void				KeyChar(char theChar);
 
 	static ZombieType			GetZombieType(int theIndex);
+	ZombieType					GetPageZombieType(int theIndex) const;
+	void						SetZombiePage(int thePage);
 	void				ShowPlant(SeedType theSeedType);
 	void				ShowZombie(ZombieType theZombieType);
 };

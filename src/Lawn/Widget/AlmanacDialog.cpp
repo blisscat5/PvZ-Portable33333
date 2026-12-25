@@ -39,12 +39,39 @@
 
 bool gZombieDefeated[NUM_ZOMBIE_TYPES] = { false };
 
+// Zombies the original almanac leaves out
+static const ZombieType gPage2Zombies[NUM_ALMANAC_ZOMBIES_PAGE_2] = {
+	ZOMBIE_PEA_HEAD, ZOMBIE_WALLNUT_HEAD, ZOMBIE_JALAPENO_HEAD, ZOMBIE_GATLING_HEAD,
+	ZOMBIE_SQUASH_HEAD, ZOMBIE_TALLNUT_HEAD, ZOMBIE_REDEYE_GARGANTUAR, ZOMBIE_CACHED_HELMET
+};
+
+static bool IsPage2Zombie(ZombieType theZombieType)
+{
+	return theZombieType == ZOMBIE_CACHED_HELMET || (theZombieType > ZOMBIE_BOSS && theZombieType < NUM_ZOMBIE_TYPES);
+}
+
+static void GetPage2Text(ZombieType theZombieType, const char*& theName, const char*& theText)
+{
+	switch (theZombieType)
+	{
+	case ZOMBIE_PEA_HEAD:          theName = "Peashooter Zombie";  theText = "Shoots peas at your plants as it walks."; break;
+	case ZOMBIE_WALLNUT_HEAD:      theName = "Wall-nut Zombie";    theText = "Its Wall-nut head soaks up a lot of damage."; break;
+	case ZOMBIE_JALAPENO_HEAD:     theName = "Jalapeno Zombie";    theText = "Explodes after a while, burning every plant in its lane."; break;
+	case ZOMBIE_GATLING_HEAD:      theName = "Gatling Pea Zombie"; theText = "Fires bursts of four peas at your plants."; break;
+	case ZOMBIE_SQUASH_HEAD:       theName = "Squash Zombie";      theText = "Leaps onto the first plant it reaches and crushes it."; break;
+	case ZOMBIE_TALLNUT_HEAD:      theName = "Tall-nut Zombie";    theText = "Its Tall-nut head makes it extremely tough."; break;
+	case ZOMBIE_REDEYE_GARGANTUAR: theName = "Red-eye Gargantuar"; theText = "A Gargantuar with twice the toughness."; break;
+	default:                       theName = "Helmet Zombie";      theText = "A basic zombie protected by a football helmet."; break;
+	}
+}
+
 AlmanacDialog::AlmanacDialog(LawnApp* theApp) : LawnDialog(theApp, DIALOG_ALMANAC, true, theApp->GetString("ALMANAC_HEADER", "Almanac"), "", "", BUTTONS_NONE)
 {
 	mApp = (LawnApp*)gSexyAppBase;
 	mOpenPage = ALMANAC_PAGE_INDEX;
 	mSelectedSeed = SEED_PEASHOOTER;
 	mSelectedZombie = ZOMBIE_NORMAL;
+	mZombiePage = 0;
 	mDrawStandardBack = false;
 	mResourceGroups.Acquire("DelayLoad_Almanac");
 	LawnDialog::Resize(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
@@ -95,6 +122,23 @@ AlmanacDialog::AlmanacDialog(LawnApp* theApp) : LawnDialog(theApp, DIALOG_ALMANA
 	mZombieButton->Resize(487, 345, 210, 48);
 	mZombieButton->mDrawStoneButton = true;
 	mZombieButton->mParentWidget = this;
+
+	for (int i = 0; i < 2; i++)
+	{
+		mZombiePageButton[i] = std::make_unique<GameButton>(AlmanacDialog::ALMANAC_BUTTON_ZOMBIE_PAGE_1 + i);
+		GameButton* aButton = mZombiePageButton[i].get();
+		aButton->SetLabel(i == 0 ? "Page 1" : "Page 2");
+		aButton->mButtonImage = Sexy::IMAGE_ALMANAC_CLOSEBUTTON;
+		aButton->mOverImage = Sexy::IMAGE_ALMANAC_CLOSEBUTTONHIGHLIGHT;
+		aButton->mDownImage = nullptr;
+		aButton->SetFont(Sexy::FONT_BRIANNETOD12);
+		aButton->SetLabelColor(aColor);
+		aButton->SetLabelHiliteColor(aColor);
+		aButton->Resize(230 + 100 * i, 567, 89, 26);
+		aButton->mParentWidget = this;
+		aButton->mTextOffsetX = -8;
+		aButton->mTextOffsetY = 1;
+	}
 
 	SetPage(ALMANAC_PAGE_INDEX);
 	if (!mApp->mBoard || !mApp->mBoard->mPaused)
@@ -160,7 +204,11 @@ void AlmanacDialog::SetupZombie()
 
 	mZombie = std::make_unique<Zombie>();
 	mZombie->mBoard = nullptr;
-	mZombie->ZombieInitialize(0, mSelectedZombie, false, nullptr, Zombie::ZOMBIE_WAVE_UI);
+	ZombieType aRealType = mSelectedZombie == ZOMBIE_CACHED_HELMET ? ZOMBIE_NORMAL : mSelectedZombie;
+	Zombie::PreloadZombieResources(aRealType);
+	mZombie->ZombieInitialize(0, aRealType, false, nullptr, Zombie::ZOMBIE_WAVE_UI);
+	if (mSelectedZombie == ZOMBIE_CACHED_HELMET)
+		mZombie->ModConvertToHelmet();
 	mZombie->mPosX = ALMANAC_ZOMBIE_POSITION_X;
 	mZombie->mPosY = ALMANAC_ZOMBIE_POSITION_Y;
 }
@@ -169,6 +217,8 @@ void AlmanacDialog::SetPage(AlmanacPage thePage)
 {
 	mOpenPage = thePage;
 	ClearPlantsAndZombies();
+	for (const std::unique_ptr<GameButton>& aButton : mZombiePageButton)
+		aButton->mBtnNoDraw = thePage != ALMANAC_PAGE_ZOMBIES;
 
 	if (mOpenPage == AlmanacPage::ALMANAC_PAGE_INDEX)
 	{
@@ -212,7 +262,26 @@ void AlmanacDialog::ShowPlant(SeedType theSeedType)
 void AlmanacDialog::ShowZombie(ZombieType theZombieType)
 {
 	mSelectedZombie = theZombieType;
+	mZombiePage = IsPage2Zombie(theZombieType) ? 1 : 0;
 	SetPage(ALMANAC_PAGE_ZOMBIES);
+}
+
+ZombieType AlmanacDialog::GetPageZombieType(int theIndex) const
+{
+	if (mZombiePage == 0)
+		return theIndex < NUM_ALMANAC_ZOMBIES ? GetZombieType(theIndex) : ZOMBIE_INVALID;
+
+	return theIndex < NUM_ALMANAC_ZOMBIES_PAGE_2 ? gPage2Zombies[theIndex] : ZOMBIE_INVALID;
+}
+
+void AlmanacDialog::SetZombiePage(int thePage)
+{
+	if (thePage == mZombiePage)
+		return;
+
+	mZombiePage = thePage;
+	mSelectedZombie = GetPageZombieType(0);
+	SetupZombie();
 }
 
 void AlmanacDialog::Update()
@@ -221,6 +290,8 @@ void AlmanacDialog::Update()
 	mIndexButton->Update();
 	mPlantButton->Update();
 	mZombieButton->Update();
+	for (const std::unique_ptr<GameButton>& aButton : mZombiePageButton)
+		aButton->Update();
 	if (mPlant) mPlant->Update();
 	if (mZombie) mZombie->Update();
 	for (const std::unique_ptr<Zombie>& aZombie : mZombiePerfTest)
@@ -234,7 +305,8 @@ void AlmanacDialog::Update()
 	int aMouseX = mApp->mWidgetManager->mLastMouseX;
 	int aMouseY = mApp->mWidgetManager->mLastMouseY;
 	if (SeedHitTest(aMouseX, aMouseY) != SeedType::SEED_NONE || ZombieHitTest(aMouseX, aMouseY) != ZombieType::ZOMBIE_INVALID ||
-		mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver() || mPlantButton->IsMouseOver() || mZombieButton->IsMouseOver())
+		mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver() || mPlantButton->IsMouseOver() || mZombieButton->IsMouseOver() ||
+		mZombiePageButton[0]->IsMouseOver() || mZombiePageButton[1]->IsMouseOver())
 	{
 		mApp->SetCursor(CURSOR_HAND);
 	}
@@ -357,13 +429,13 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 	PvzpDrawString(g, "[SUBURBAN_ALMANAC_ZOMBIES]", BOARD_WIDTH / 2, 54, Sexy::FONT_DWARVENTODCRAFT24, Color(0, 196, 0), DS_ALIGN_CENTER);
 
 	ZombieType aZombieMouseOn = ZombieHitTest(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY);
-	for (int i = 0; i < NUM_ALMANAC_ZOMBIES; i++)
+	for (int i = 0; i < NUM_ALMANAC_ZOMBIES; i++) // page 2 is shorter and returns INVALID
 	{
-		ZombieType aZombieType = GetZombieType(i);
+		ZombieType aZombieType = GetPageZombieType(i);
 		int aPosX, aPosY;
-		GetZombiePosition(aZombieType, aPosX, aPosY);
 		if (aZombieType != ZombieType::ZOMBIE_INVALID)
 		{
+			GetZombiePosition(aZombieType, aPosX, aPosY);
 			if (!ZombieIsShown(aZombieType))
 				g->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEBLANK, aPosX, aPosY);
 			else
@@ -407,6 +479,8 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 				case ZombieType::ZOMBIE_CATAPULT:		aZombieGraphics.TranslateF(-24, -1);	break;
 				case ZombieType::ZOMBIE_BOBSLED:		aZombieGraphics.TranslateF(0, -8);	break;
 				case ZombieType::ZOMBIE_LADDER:			aZombieGraphics.TranslateF(0, -3);	break;
+				case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:	aZombieGraphics.TranslateF(15, 17);	break;
+				case ZombieType::ZOMBIE_CACHED_HELMET:	aZombieGraphics.TranslateF(0, 9);		break;
 				default: break;
 				}
 				if (ZombieHasSilhouette(aZombieType))
@@ -441,7 +515,8 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 		switch (mZombie->mZombieType)
 		{
 		case ZombieType::ZOMBIE_ZAMBONI:		aZombieGraphics.TranslateF(-30, 5);		break;
-		case ZombieType::ZOMBIE_GARGANTUAR:		aZombieGraphics.TranslateF(0, 40);		break;
+		case ZombieType::ZOMBIE_GARGANTUAR:
+		case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:	aZombieGraphics.TranslateF(0, 40);	break;
 		case ZombieType::ZOMBIE_FOOTBALL:		aZombieGraphics.TranslateF(-10, 0);		break;
 		case ZombieType::ZOMBIE_BALLOON:		aZombieGraphics.TranslateF(0, -20);		break;
 		case ZombieType::ZOMBIE_BUNGEE:			aZombieGraphics.TranslateF(15, 0);		break;
@@ -456,25 +531,37 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 	}
 	g->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIECARD, 455, 78);
 
-	const ZombieDefinition& aZombieDef = GetZombieDefinition(mSelectedZombie);
-	std::string aName = ZombieHasSilhouette(mSelectedZombie) ? "???" : std::format("[{}]", aZombieDef.mZombieName);
-	PvzpDrawString(g, aName, 613, 362, Sexy::FONT_DWARVENTODCRAFT18GREENINSET, Color(190, 255, 235, 255), DS_ALIGN_CENTER);
-
+	bool aPage2 = IsPage2Zombie(mSelectedZombie);
+	bool aDescribed = aPage2 || ZombieHasDescription(mSelectedZombie);
+	std::string aName;
 	std::string aDescription;
-	DrawStringJustification aAlign;
-	if (ZombieHasDescription(mSelectedZombie))
+	DrawStringJustification aAlign = DS_ALIGN_LEFT;
+	if (aPage2)
 	{
-		aDescription = PvzpStringTranslate(std::format("[{}_DESCRIPTION]", aZombieDef.mZombieName));
-		aAlign = DS_ALIGN_LEFT;
+		const char* aPageName;
+		const char* aPageText;
+		GetPage2Text(mSelectedZombie, aPageName, aPageText);
+		aName = aPageName;
+		aDescription = std::string("{STAT}") + aPageText;
 	}
 	else
 	{
-		aDescription = "[NOT_ENCOUNTERED_YET]";
-		aAlign = DS_ALIGN_CENTER_VERTICAL_MIDDLE;
+		const ZombieDefinition& aZombieDef = GetZombieDefinition(mSelectedZombie);
+		aName = ZombieHasSilhouette(mSelectedZombie) ? "???" : std::format("[{}]", aZombieDef.mZombieName);
+		if (aDescribed)
+		{
+			aDescription = PvzpStringTranslate(std::format("[{}_DESCRIPTION]", aZombieDef.mZombieName));
+		}
+		else
+		{
+			aDescription = "[NOT_ENCOUNTERED_YET]";
+			aAlign = DS_ALIGN_CENTER_VERTICAL_MIDDLE;
+		}
 	}
+	PvzpDrawString(g, aName, 613, 362, Sexy::FONT_DWARVENTODCRAFT18GREENINSET, Color(190, 255, 235, 255), DS_ALIGN_CENTER);
 
 	// MY MOD: show each changed zombie's gimmick (edit the text here)
-	if (ZombieHasDescription(mSelectedZombie))
+	if (!aPage2 && aDescribed)
 	{
 		const char* aGimmick = nullptr;
 		switch (mSelectedZombie)
@@ -511,7 +598,7 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 	}
 
 	// MY MOD: show real health instead of the vague "Toughness" rating
-	if (ZombieHasDescription(mSelectedZombie) && mZombie && mZombie->mZombieType == mSelectedZombie)
+	if (aDescribed && mZombie)
 	{
 		// body + hat + held shield + balloon, read from the zombie on display
 		int aHealth = mZombie->mBodyHealth + mZombie->mHelmHealth + mZombie->mShieldHealth + mZombie->mFlyingHealth;
@@ -575,6 +662,8 @@ void AlmanacDialog::Draw(Graphics* g)
 	mIndexButton->Draw(g);
 	mPlantButton->Draw(g);
 	mZombieButton->Draw(g);
+	for (const std::unique_ptr<GameButton>& aButton : mZombiePageButton)
+		aButton->Draw(g);
 }
 
 void AlmanacDialog::GetSeedPosition(SeedType theSeedType, int& x, int& y)
@@ -679,9 +768,9 @@ ZombieType AlmanacDialog::ZombieHitTest(int x, int y)
 {
 	if (mMouseVisible && mOpenPage == AlmanacPage::ALMANAC_PAGE_ZOMBIES)
 	{
-		for (int i = 0; i < NUM_ALMANAC_ZOMBIES; i++)
+		for (int i = 0; i < NUM_ALMANAC_ZOMBIES; i++) // page 2 is shorter and returns INVALID
 		{
-			ZombieType aZombieType = GetZombieType(i);
+			ZombieType aZombieType = GetPageZombieType(i);
 			if (aZombieType != ZombieType::ZOMBIE_INVALID && ZombieIsShown(aZombieType))
 			{
 				int aZombieX, aZombieY;
@@ -700,11 +789,14 @@ void AlmanacDialog::MouseUp([[maybe_unused]] int x, [[maybe_unused]] int y, [[ma
 	else if (mZombieButton->IsMouseOver())	SetPage(ALMANAC_PAGE_ZOMBIES);
 	else if (mCloseButton->IsMouseOver())	mApp->KillAlmanacDialog();
 	else if (mIndexButton->IsMouseOver())	SetPage(ALMANAC_PAGE_INDEX);
+	else if (mZombiePageButton[0]->IsMouseOver())	SetZombiePage(0);
+	else if (mZombiePageButton[1]->IsMouseOver())	SetZombiePage(1);
 }
 
 void AlmanacDialog::MouseDown(int x, int y, [[maybe_unused]] int theClickCount)
 {
-	if (mPlantButton->IsMouseOver() || mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver())
+	if (mPlantButton->IsMouseOver() || mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver() ||
+		mZombiePageButton[0]->IsMouseOver() || mZombiePageButton[1]->IsMouseOver())
 		mApp->PlaySample(Sexy::SOUND_TAP);
 	if (mZombieButton->IsMouseOver())
 		mApp->PlaySample(Sexy::SOUND_GRAVEBUTTON);
