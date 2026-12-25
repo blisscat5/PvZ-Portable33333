@@ -9431,6 +9431,9 @@ int Board::KillAllZombiesInRadius(int theRow, int theX, int theY, int theRadius,
 
 			if (aRowDist <= theRowRange && aRowDist >= -theRowRange && GetCircleRectOverlap(theX, theY, theRadius, aZombieRect))
 			{
+				if (aZombie->ResistInstaKill()) // MY MOD
+					continue;
+
 				if (theBurn)
 				{
 					aZombie->ApplyBurn();

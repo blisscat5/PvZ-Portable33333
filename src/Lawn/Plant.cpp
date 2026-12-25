@@ -1416,7 +1416,8 @@ void Plant::DoSquashDamage()
 			Rect aZombieRect = aZombie->GetZombieRect();
 			if (GetRectOverlap(aAttackRect, aZombieRect) > (aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? -20 : 0))
 			{
-				aZombie->TakeDamage(1800, 18U);
+				if (!aZombie->ResistInstaKill()) // MY MOD
+					aZombie->TakeDamage(1800, 18U);
 			}
 		}
 	}
@@ -1801,6 +1802,10 @@ void Plant::UpdateChomper()
 			{
 				mState = PlantState::STATE_CHOMPER_BITING_MISSED;
 			}
+			else if (aZombie->ResistInstaKill()) // MY MOD
+			{
+				mState = PlantState::STATE_CHOMPER_BITING_MISSED;
+			}
 			else
 			{
 				aZombie->DieWithLoot();
@@ -1885,7 +1890,7 @@ void Plant::MagnetShroomAttactItem(Zombie* theZombie)
 
 		theZombie->mHelmHealth = 0;
 		theZombie->mHelmType = HelmType::HELMTYPE_NONE;
-		theZombie->GetTrackPosition("zombie_football_helmet", aMagnetItem->mPosX, aMagnetItem->mPosY);
+		theZombie->GetTrackPosition(theZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? "zombie_football_helmet" : "anim_head1", aMagnetItem->mPosX, aMagnetItem->mPosY);
 		theZombie->ReanimShowPrefix("zombie_football_helmet", RENDER_GROUP_HIDDEN);
 		theZombie->ReanimShowPrefix("anim_hair", RENDER_GROUP_NORMAL);
 

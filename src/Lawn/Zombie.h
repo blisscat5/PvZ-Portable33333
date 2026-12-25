@@ -107,6 +107,7 @@ public:
 	int32_t                         mShieldJustGotShotCounter;
 	int32_t                         mShieldRecoilCounter;
 	int32_t                         mZombieAge;
+	int32_t                         mModHelmetTimer = 0; // MY MOD
 	ZombieHeight                    mZombieHeight;
 	int32_t                         mPhaseCounter;
 	int32_t                         mFromWave;
@@ -265,6 +266,11 @@ public:
 	void                            TakeBodyDamage(int theDamage, unsigned int theDamageFlags);
 	void                            AttachShield();
 	void                            DetachShield();
+	// MY MOD: screen door and football zombie gimmicks
+	bool                            ResistInstaKill();
+	bool                            HasNutHead() const { return mZombieType == ZombieType::ZOMBIE_DOOR; }
+	void                            ModConvertToHelmet();
+	void                            ModCallHelmet();
 	void                            UpdateReanim();
 	void                            GetTrackPosition(const char* theTrackName, float& thePosX, float& thePosY);
 	void                            LoadPlainZombieReanim();

@@ -143,6 +143,28 @@ Zombie::Zombie()
 {
 }
 
+// MY MOD: where the helmet sits relative to the head, measured from the football zombie's own animation
+static SexyVector2 ModHelmetOffset(LawnApp* theApp)
+{
+	static bool aKnown = false;
+	static SexyVector2 aOffset(0.0f, -30.0f);
+	if (!aKnown)
+	{
+		aKnown = true;
+		Reanimation* aReference = theApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_ZOMBIE_FOOTBALL);
+		if (aReference->TrackExists("anim_head1") && aReference->TrackExists("zombie_football_helmet"))
+		{
+			aReference->PlayReanim("anim_walk", ReanimLoopType::REANIM_LOOP, 0, 0.0f);
+			SexyTransform2D aHead, aHelmet;
+			aReference->GetTrackMatrix(aReference->FindTrackIndex("anim_head1"), aHead);
+			aReference->GetTrackMatrix(aReference->FindTrackIndex("zombie_football_helmet"), aHelmet);
+			aOffset = SexyVector2(aHelmet.m02 - aHead.m02, aHelmet.m12 - aHead.m12);
+		}
+		aReference->ReanimationDie();
+	}
+	return aOffset;
+}
+
 void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Zombie* theParentZombie, int theFromWave)
 {
 	PVZP_ASSERT(theType >= 0 && theType <= ZombieType::NUM_ZOMBIE_TYPES);
@@ -281,6 +303,24 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mShieldType = ShieldType::SHIELDTYPE_DOOR;
 		mShieldHealth = 1100;
 		LoadPlainZombieReanim();
+		// MY MOD: wall-nut head behind the screen door
+		{
+			ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+			ReanimShowPrefix("anim_head", RENDER_GROUP_HIDDEN);
+			ReanimShowPrefix("Zombie_tie", RENDER_GROUP_HIDDEN);
+
+			Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+			ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName("Zombie_body");
+			Reanimation* aHeadReanim = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_WALLNUT);
+			aHeadReanim->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+			mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
+			AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
+			aBodyReanim->mFrameBasePose = 0;
+			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 50.0f, 0.0f, 0.2f, -0.8f, 0.8f);
+
+			mHelmType = HelmType::HELMTYPE_WALLNUT;
+			mHelmHealth = 1100;
+		}
 		AttachShield();
 		break;
 
@@ -903,6 +943,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 
 	mBodyMaxHealth = mBodyHealth;
 	mHelmMaxHealth = mHelmHealth;
+	mModHelmetTimer = 0; // MY MOD
 	mShieldMaxHealth = mShieldHealth;
 	mFlyingMaxHealth = mFlyingHealth;
 	mDead = false;
@@ -3608,7 +3649,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
 		return;
 	}
 
-	if (Zombie::IsZombotany(mZombieType))
+	if (Zombie::IsZombotany(mZombieType) || HasNutHead())
 	{
 		mApp->ReanimationGet(mSpecialHeadReanimID)->ReanimationDie();
 		mSpecialHeadReanimID = ReanimationID::REANIMATIONID_NULL;
@@ -4724,6 +4765,19 @@ void Zombie::UpdatePlaying()
 		UpdateZombieRiseFromGrave();
 		return;
 	}
+
+	// MY MOD: the football zombie hands out a helmet every 10 seconds he is on the lawn
+	if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mHasHead && !mMindControlled && !IsDeadOrDying() &&
+		!IsImmobilizied() && mPosX <= 780.0f && mFromWave != Zombie::ZOMBIE_WAVE_WINNER && !mApp->IsIZombieLevel())
+	{
+		if (++mModHelmetTimer >= 1000)
+		{
+			mModHelmetTimer = 0;
+			ModCallHelmet();
+		}
+	}
+	if (mZombieType != ZombieType::ZOMBIE_FOOTBALL && mHelmType == HelmType::HELMTYPE_FOOTBALL)
+		ModHelmetOffset(mApp); // loads the helmet art (needed after loading a saved game)
 
 	if (!IsImmobilizied())
 	{
@@ -5881,12 +5935,35 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE &&
 		aBodyReanim->TrackExists("anim_head1"))
 	{
+		// During the gasp after losing his paper, a different head part is shown
+		const char* aHeadTrack = mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MADDENING &&
+			aBodyReanim->TrackExists("anim_head_look") ? "anim_head_look" : "anim_head1";
 		int aDamage = GetHelmDamageIndex();
 		Image* aCone = aDamage == 0 ? IMAGE_REANIM_ZOMBIE_CONE1 : aDamage == 1 ? IMAGE_REANIM_ZOMBIE_CONE2 : IMAGE_REANIM_ZOMBIE_CONE3;
 		SexyTransform2D aMatrix;
-		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("anim_head1"), aMatrix);
+		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex(aHeadTrack), aMatrix);
 		if (aCone)
 			g->DrawImage(aCone, static_cast<int>(aMatrix.m02) + 6 - aCone->mWidth / 2, static_cast<int>(aMatrix.m12) - aCone->mHeight + 2);
+	}
+
+	// MY MOD: football helmet on a Helmet zombie
+	if (mZombieType != ZombieType::ZOMBIE_FOOTBALL && mHelmType == HelmType::HELMTYPE_FOOTBALL && mHasHead &&
+		aBodyReanim->TrackExists("anim_head1"))
+	{
+		int aDamage = GetHelmDamageIndex();
+		Image* aHelmet = aDamage == 0 ? IMAGE_REANIM_ZOMBIE_FOOTBALL_HELMET :
+			aDamage == 1 ? IMAGE_REANIM_ZOMBIE_FOOTBALL_HELMET2 : IMAGE_REANIM_ZOMBIE_FOOTBALL_HELMET3;
+		if (aHelmet)
+		{
+			SexyVector2 aOffset = ModHelmetOffset(mApp);
+			SexyTransform2D aMatrix;
+			aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("anim_head1"), aMatrix);
+			g->SetColorizeImages(true);
+			g->SetColor(aColorOverride); // fades and turns blue with the zombie
+			g->DrawImage(aHelmet, static_cast<int>(aMatrix.m02 + aOffset.x) - aHelmet->mWidth / 2,
+				static_cast<int>(aMatrix.m12 + aOffset.y) - aHelmet->mHeight / 2);
+			g->SetColorizeImages(false);
+		}
 	}
 
 	g->ClearClipRect();
@@ -7828,7 +7905,7 @@ void Zombie::DropHelm(unsigned int theDamageFlags)
 	}
 	else if (mHelmType == HelmType::HELMTYPE_FOOTBALL)
 	{
-		GetTrackPosition("zombie_football_helmet", aPosX, aPosY);
+		GetTrackPosition(mZombieType == ZombieType::ZOMBIE_FOOTBALL ? "zombie_football_helmet" : "anim_head1", aPosX, aPosY); // MY MOD
 		ReanimShowPrefix("zombie_football_helmet", RENDER_GROUP_HIDDEN);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_NORMAL);
 		aEffect = ParticleEffect::PARTICLE_ZOMBIE_HELMET;
@@ -7938,12 +8015,12 @@ int Zombie::TakeHelmDamage(int theDamage, unsigned int theDamageFlags)
 			PVZP_ASSERT(aBodyReanim);
 			aBodyReanim->SetImageOverride("Zombie_digger_hardhat", IMAGE_REANIM_ZOMBIE_DIGGER_HARDHAT3);
 		}
-		else if (mHelmType == HelmType::HELMTYPE_FOOTBALL && aDamageIndexAfterDamage == 1)
+		else if (mHelmType == HelmType::HELMTYPE_FOOTBALL && aDamageIndexAfterDamage == 1 && aBodyReanim && aBodyReanim->TrackExists("zombie_football_helmet"))
 		{
 			PVZP_ASSERT(aBodyReanim);
 			aBodyReanim->SetImageOverride("zombie_football_helmet", IMAGE_REANIM_ZOMBIE_FOOTBALL_HELMET2);
 		}
-		else if (mHelmType == HelmType::HELMTYPE_FOOTBALL && aDamageIndexAfterDamage == 2)
+		else if (mHelmType == HelmType::HELMTYPE_FOOTBALL && aDamageIndexAfterDamage == 2 && aBodyReanim && aBodyReanim->TrackExists("zombie_football_helmet"))
 		{
 			PVZP_ASSERT(aBodyReanim);
 			aBodyReanim->SetImageOverride("zombie_football_helmet", IMAGE_REANIM_ZOMBIE_FOOTBALL_HELMET3);
@@ -8563,6 +8640,12 @@ void Zombie::HitIceTrap()
 	}
 
 	ApplyChill(true);
+	// MY MOD: the screen door zombie gets chilled and hurt, but never frozen
+	if (mZombieType == ZombieType::ZOMBIE_DOOR)
+	{
+		TakeDamage(20, 1U);
+		return;
+	}
 	if (!CanBeFrozen())
 		return;
 
@@ -8662,7 +8745,7 @@ void Zombie::RemoveButter()
 		BalloonPropellerHatSpin(true);
 	}
 
-	if (Zombie::IsZombotany(mZombieType))
+	if (Zombie::IsZombotany(mZombieType) || HasNutHead())
 	{
 		Reanimation* aHeadReanim = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
 		if (aHeadReanim)
@@ -8714,7 +8797,7 @@ void Zombie::ApplyButter()
 	{
 		BalloonPropellerHatSpin(false);
 	}
-	else if (Zombie::IsZombotany(mZombieType))
+	else if (Zombie::IsZombotany(mZombieType) || HasNutHead())
 	{
 		Reanimation* aHeadReanim = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
 		if (aHeadReanim)
@@ -8833,6 +8916,9 @@ void Zombie::RemoveColdEffects()
 void Zombie::ApplyBurn()
 {
 	if (mDead || mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED)
+		return;
+
+	if (ResistInstaKill()) // MY MOD
 		return;
 
 	if (mBodyHealth >= 1800 || mZombieType == ZombieType::ZOMBIE_BOSS)
@@ -9006,6 +9092,69 @@ void Zombie::AttachShield()
 	}
 
 	aBodyReanim->AssignRenderGroupToTrack(aTrackName, RENDER_GROUP_SHIELD);
+}
+
+// MY MOD: an instakill only knocks the screen door off a screen door zombie
+bool Zombie::ResistInstaKill()
+{
+	if (mZombieType != ZombieType::ZOMBIE_DOOR)
+		return false;
+
+	if (mShieldType == ShieldType::SHIELDTYPE_DOOR)
+		DropShield(0U);
+	return true;
+}
+
+// MY MOD
+void Zombie::ModConvertToHelmet()
+{
+	ReanimShowPrefix("anim_cone", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_bucket", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+	mHelmType = HelmType::HELMTYPE_FOOTBALL;
+	mHelmHealth = 1400;
+	mHelmMaxHealth = 1400;
+	ModHelmetOffset(mApp);
+}
+
+// MY MOD: basics first, then coneheads, then bucketheads
+void Zombie::ModCallHelmet()
+{
+	std::vector<Zombie*> aChoices[3];
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (aZombie->mDead || !aZombie->mHasHead || aZombie->IsDeadOrDying() || aZombie->mMindControlled || !aZombie->IsOnBoard() ||
+			aZombie->mFromWave == Zombie::ZOMBIE_WAVE_WINNER || aZombie->mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED ||
+			aZombie->mZombiePhase == ZombiePhase::PHASE_ZOMBIE_MOWERED)
+			continue;
+
+		ZombieType aType = aZombie->mZombieType;
+		if ((aType == ZombieType::ZOMBIE_NORMAL || aType == ZombieType::ZOMBIE_DUCKY_TUBE) && aZombie->mHelmType == HelmType::HELMTYPE_NONE)
+			aChoices[0].push_back(aZombie);
+		else if (aType == ZombieType::ZOMBIE_TRAFFIC_CONE && aZombie->mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE)
+			aChoices[1].push_back(aZombie);
+		else if (aType == ZombieType::ZOMBIE_PAIL && aZombie->mHelmType == HelmType::HELMTYPE_PAIL)
+			aChoices[2].push_back(aZombie);
+	}
+
+	mApp->PlayFoley(FoleyType::FOLEY_PLASTIC_HIT);
+	for (std::vector<Zombie*>& aList : aChoices)
+	{
+		if (!aList.empty())
+		{
+			aList[Rand(static_cast<int>(aList.size()))]->ModConvertToHelmet();
+			return;
+		}
+	}
+
+	// Nobody to upgrade: a new Helmet zombie appears on the football zombie
+	Zombie* aZombie = mBoard->AddZombieInRow(ZombieType::ZOMBIE_NORMAL, mRow, mFromWave);
+	if (aZombie)
+	{
+		aZombie->mPosX = mPosX + 20.0f;
+		aZombie->mX = static_cast<int>(aZombie->mPosX);
+		aZombie->ModConvertToHelmet();
+	}
 }
 
 void Zombie::DetachShield()
@@ -10786,7 +10935,7 @@ void Zombie::EnableMustache(bool theEnableMustache)
 	if (mFromWave == Zombie::ZOMBIE_WAVE_UI)
 		return;
 
-	if (!mHasHead || Zombie::IsZombotany(mZombieType))
+	if (!mHasHead || Zombie::IsZombotany(mZombieType) || HasNutHead())
 		return;
 
 	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
@@ -10812,7 +10961,7 @@ void Zombie::EnableMustache(bool theEnableMustache)
 
 void Zombie::EnableFuture(bool theEnableFuture)
 {
-	if (mFromWave == Zombie::ZOMBIE_WAVE_UI || Zombie::IsZombotany(mZombieType))
+	if (mFromWave == Zombie::ZOMBIE_WAVE_UI || Zombie::IsZombotany(mZombieType) || HasNutHead())
 		return;
 
 	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
