@@ -825,6 +825,13 @@ void LawnApp::FinishCreateUserDialog(bool isYes)
 		}
 		else
 		{
+			// A new profile named "test" (any capitalization) starts fully completed
+			if (StrCompareIgnoreCase(aName, "test") == 0)
+			{
+				aProfile->MaxOut();
+				aProfile->SaveDetails();
+			}
+
 			mProfileMgr->Save();
 			mPlayerInfo = aProfile;
 
