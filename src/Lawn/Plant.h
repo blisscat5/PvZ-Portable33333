@@ -186,6 +186,13 @@ public:
 	int32_t                 mDoSpecialCountdown;
 	int32_t                 mStateCountdown;
 	int32_t                 mLaunchCounter;
+	// MY MOD: plants can be frozen and chilled by zombies
+	int32_t                 mModFrozenCounter = 0;
+	int32_t                 mModChilledCounter = 0;
+	float                   mModFrozenTime[4] = {};
+	void                    ModFreeze(int theFrozenTime, int theChillTime);
+	void                    ModChill(int theTime);
+	void                    ModHoldAnim(bool theRemember);
 	int32_t                 mLaunchRate;
 	Rect                    mPlantRect;
 	Rect                    mPlantAttackRect;

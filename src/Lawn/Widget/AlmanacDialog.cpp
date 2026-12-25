@@ -42,12 +42,13 @@ bool gZombieDefeated[NUM_ZOMBIE_TYPES] = { false };
 // Zombies the original almanac leaves out
 static const ZombieType gPage2Zombies[NUM_ALMANAC_ZOMBIES_PAGE_2] = {
 	ZOMBIE_PEA_HEAD, ZOMBIE_WALLNUT_HEAD, ZOMBIE_JALAPENO_HEAD, ZOMBIE_GATLING_HEAD,
-	ZOMBIE_SQUASH_HEAD, ZOMBIE_TALLNUT_HEAD, ZOMBIE_REDEYE_GARGANTUAR, ZOMBIE_CACHED_HELMET
+	ZOMBIE_SQUASH_HEAD, ZOMBIE_TALLNUT_HEAD, ZOMBIE_REDEYE_GARGANTUAR, ZOMBIE_CACHED_HELMET,
+	ZOMBIE_SNOWPEA_HEAD, ZOMBIE_ICESHROOM_HEAD, ZOMBIE_CACHED_WATER_GARG
 };
 
 static bool IsPage2Zombie(ZombieType theZombieType)
 {
-	return theZombieType == ZOMBIE_CACHED_HELMET || (theZombieType > ZOMBIE_BOSS && theZombieType < NUM_ZOMBIE_TYPES);
+	return theZombieType == ZOMBIE_CACHED_HELMET || theZombieType == ZOMBIE_CACHED_WATER_GARG || (theZombieType > ZOMBIE_BOSS && theZombieType < NUM_ZOMBIE_TYPES);
 }
 
 static void GetPage2Text(ZombieType theZombieType, const char*& theName, const char*& theText)
@@ -61,6 +62,9 @@ static void GetPage2Text(ZombieType theZombieType, const char*& theName, const c
 	case ZOMBIE_SQUASH_HEAD:       theName = "Squash Zombie";      theText = "Leaps onto the first plant it reaches and crushes it."; break;
 	case ZOMBIE_TALLNUT_HEAD:      theName = "Tall-nut Zombie";    theText = "Its Tall-nut head makes it extremely tough."; break;
 	case ZOMBIE_REDEYE_GARGANTUAR: theName = "Red-eye Gargantuar"; theText = "A Gargantuar with twice the toughness."; break;
+	case ZOMBIE_SNOWPEA_HEAD:      theName = "Snow Pea Zombie";    theText = "Fires snow peas that slow your plants."; break;
+	case ZOMBIE_ICESHROOM_HEAD:    theName = "Ice-shroom Zombie";  theText = "Goes off after a while, freezing and then chilling every plant."; break;
+	case ZOMBIE_CACHED_WATER_GARG: theName = "Water Gargantuar";   theText = "A Gargantuar in a ducky tube. He throws an Imp with a snorkel."; break;
 	default:                       theName = "Helmet Zombie";      theText = "A basic zombie protected by a football helmet."; break;
 	}
 }
@@ -205,11 +209,13 @@ void AlmanacDialog::SetupZombie()
 
 	mZombie = std::make_unique<Zombie>();
 	mZombie->mBoard = nullptr;
-	ZombieType aRealType = mSelectedZombie == ZOMBIE_CACHED_HELMET ? ZOMBIE_NORMAL : mSelectedZombie;
+	ZombieType aRealType = mSelectedZombie == ZOMBIE_CACHED_HELMET ? ZOMBIE_NORMAL :
+		mSelectedZombie == ZOMBIE_CACHED_WATER_GARG ? ZOMBIE_GARGANTUAR : mSelectedZombie;
 	Zombie::PreloadZombieResources(aRealType);
 	mZombie->ZombieInitialize(0, aRealType, false, nullptr, Zombie::ZOMBIE_WAVE_UI);
 	if (mSelectedZombie == ZOMBIE_CACHED_HELMET)
 		mZombie->ModConvertToHelmet();
+	mZombie->mModWaterLook = mSelectedZombie == ZOMBIE_CACHED_WATER_GARG;
 	mZombie->mPosX = ALMANAC_ZOMBIE_POSITION_X;
 	mZombie->mPosY = ALMANAC_ZOMBIE_POSITION_Y;
 }
@@ -480,6 +486,7 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 				case ZombieType::ZOMBIE_CATAPULT:		aZombieGraphics.TranslateF(-24, -1);	break;
 				case ZombieType::ZOMBIE_BOBSLED:		aZombieGraphics.TranslateF(0, -8);	break;
 				case ZombieType::ZOMBIE_LADDER:			aZombieGraphics.TranslateF(0, -3);	break;
+				case ZombieType::ZOMBIE_CACHED_WATER_GARG:
 				case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:	aZombieGraphics.TranslateF(15, 17);	break;
 				case ZombieType::ZOMBIE_CACHED_HELMET:	aZombieGraphics.TranslateF(0, 9);		break;
 				default: break;

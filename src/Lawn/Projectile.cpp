@@ -36,6 +36,12 @@
 #include "../PvzpLib/PvzpCommon.h"
 #include "graphics/Graphics.h"
 
+// MY MOD
+static bool IsZombiePea(ProjectileType theType)
+{
+	return theType == ProjectileType::PROJECTILE_ZOMBIE_PEA || theType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA;
+}
+
 constinit const ProjectileDefinition gProjectileDefinition[] = {
 	{ .mProjectileType = ProjectileType::PROJECTILE_PEA, .mImageRow = 0, .mDamage = 20 },
 	{ .mProjectileType = ProjectileType::PROJECTILE_SNOWPEA, .mImageRow = 0, .mDamage = 20 },
@@ -50,7 +56,8 @@ constinit const ProjectileDefinition gProjectileDefinition[] = {
 	{ .mProjectileType = ProjectileType::PROJECTILE_KERNEL, .mImageRow = 0, .mDamage = 20 },
 	{ .mProjectileType = ProjectileType::PROJECTILE_COBBIG, .mImageRow = 0, .mDamage = 300 },
 	{ .mProjectileType = ProjectileType::PROJECTILE_BUTTER, .mImageRow = 0, .mDamage = 40 },
-	{ .mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_PEA, .mImageRow = 0, .mDamage = 20 }
+	{ .mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_PEA, .mImageRow = 0, .mDamage = 20 },
+	{ .mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA, .mImageRow = 0, .mDamage = 20 }
 };
 
 Projectile::Projectile()
@@ -115,6 +122,7 @@ void Projectile::ProjectileInitialize(int theX, int theY, int theRenderOrder, in
 		mRotation = 0.0f;
 		mRotationSpeed = RandRangeFloat(-0.2f, -0.08f);
 		break;
+	case ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA:
 	case ProjectileType::PROJECTILE_SNOWPEA:
 	{
 		PvzpParticleSystem* aParticle = mApp->AddPvzpParticle(mPosX + 8.0f, mPosY + 13.0f, 400000, ParticleEffect::PARTICLE_SNOWPEA_TRAIL);
@@ -167,7 +175,7 @@ Plant* Projectile::FindCollisionTargetPlant()
 		if (aPlant->mRow != mRow)
 			continue;
 
-		if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+		if (IsZombiePea(mProjectileType))
 		{
 			if (aPlant->mSeedType == SeedType::SEED_PUFFSHROOM ||
 				aPlant->mSeedType == SeedType::SEED_SUNSHROOM ||
@@ -181,7 +189,7 @@ Plant* Projectile::FindCollisionTargetPlant()
 		Rect aPlantRect = aPlant->GetPlantRect();
 		if (GetRectOverlap(aProjectileRect, aPlantRect) > 8)
 		{
-			if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+			if (IsZombiePea(mProjectileType))
 			{
 				return mBoard->GetTopPlantAt(aPlant->mPlantCol, aPlant->mRow, PlantPriority::TOPPLANT_EATING_ORDER);
 			}
@@ -308,7 +316,7 @@ void Projectile::CheckForCollision()
 		return;
 	}
 
-	if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+	if (IsZombiePea(mProjectileType))
 	{
 		Plant* aPlant = FindCollisionTargetPlant();
 		if (aPlant)
@@ -316,6 +324,8 @@ void Projectile::CheckForCollision()
 			const ProjectileDefinition& aProjectileDef = GetProjectileDef();
 			aPlant->mPlantHealth -= aProjectileDef.mDamage;
 			aPlant->mEatenFlashCountdown = std::max(aPlant->mEatenFlashCountdown, 25);
+			if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA)
+				aPlant->ModChill(1000); // MY MOD: 10 seconds, like a Snow Pea on a zombie
 
 			mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
 			mApp->AddPvzpParticle(mPosX - 3.0f, mPosY + 17.0f, mRenderOrder + 1, ParticleEffect::PARTICLE_PEA_SPLAT);
@@ -576,7 +586,7 @@ void Projectile::UpdateLobMotion()
 
 	Plant* aPlant = nullptr;
 	Zombie* aZombie = nullptr;
-	if (mProjectileType == ProjectileType::PROJECTILE_BASKETBALL || mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+	if (mProjectileType == ProjectileType::PROJECTILE_BASKETBALL || IsZombiePea(mProjectileType))
 	{
 		aPlant = FindCollisionTargetPlant();
 	}
@@ -954,7 +964,7 @@ void Projectile::Update()
 		mProjectileType == ProjectileType::PROJECTILE_KERNEL ||
 		mProjectileType == ProjectileType::PROJECTILE_BUTTER ||
 		mProjectileType == ProjectileType::PROJECTILE_COBBIG ||
-		mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA ||
+		IsZombiePea(mProjectileType) ||
 		mProjectileType == ProjectileType::PROJECTILE_SPIKE)
 	{
 		aTime = 0;
@@ -990,6 +1000,7 @@ void Projectile::Draw(Graphics* g)
 	case ProjectileType::PROJECTILE_ZOMBIE_PEA:
 		aImage = IMAGE_PROJECTILEPEA;
 		break;
+	case ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA:
 	case ProjectileType::PROJECTILE_SNOWPEA:
 		aImage = IMAGE_PROJECTILESNOWPEA;
 		break;
@@ -1107,6 +1118,7 @@ void Projectile::DrawShadow(Graphics* g)
 		aOffsetX += 3.0f;
 		break;
 
+	case ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA:
 	case ProjectileType::PROJECTILE_SNOWPEA:
 		aOffsetX += -1.0f;
 		aScale = 1.3f;
@@ -1155,7 +1167,8 @@ void Projectile::Die()
 {
 	mDead = true;
 
-	if (mProjectileType == ProjectileType::PROJECTILE_PUFF || mProjectileType == ProjectileType::PROJECTILE_SNOWPEA)
+	if (mProjectileType == ProjectileType::PROJECTILE_PUFF || mProjectileType == ProjectileType::PROJECTILE_SNOWPEA ||
+		mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA)
 	{
 		AttachmentCrossFade(mAttachmentID, "FadeOut");
 		AttachmentDetach(mAttachmentID);
@@ -1170,7 +1183,7 @@ Rect Projectile::GetProjectileRect()
 {
 	if (mProjectileType == ProjectileType::PROJECTILE_PEA ||
 		mProjectileType == ProjectileType::PROJECTILE_SNOWPEA ||
-		mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+		IsZombiePea(mProjectileType))
 	{
 		return Rect(mX - 15, mY, mWidth + 15, mHeight);
 	}

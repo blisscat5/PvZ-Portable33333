@@ -263,11 +263,12 @@ std::unique_ptr<MemoryImage> ReanimatorCache::MakeCachedZombieFrame(ZombieType t
 	aMemoryGraphics.SetLinearBlend(true);
 
 	// Page 2 almanac zombies have plant heads or extra gear, so take a picture of a real one
-	if (theZombieType == ZombieType::ZOMBIE_CACHED_HELMET ||
+	if (theZombieType == ZombieType::ZOMBIE_CACHED_HELMET || theZombieType == ZombieType::ZOMBIE_CACHED_WATER_GARG ||
 		(theZombieType > ZombieType::ZOMBIE_BOSS && theZombieType < ZombieType::NUM_ZOMBIE_TYPES))
 	{
 		bool aHelmet = theZombieType == ZombieType::ZOMBIE_CACHED_HELMET;
-		ZombieType aRealType = aHelmet ? ZombieType::ZOMBIE_NORMAL : theZombieType;
+		bool aWaterGarg = theZombieType == ZombieType::ZOMBIE_CACHED_WATER_GARG;
+		ZombieType aRealType = aHelmet ? ZombieType::ZOMBIE_NORMAL : aWaterGarg ? ZombieType::ZOMBIE_GARGANTUAR : theZombieType;
 		Zombie::PreloadZombieResources(aRealType);
 
 		auto aZombie = std::make_unique<Zombie>();
@@ -275,6 +276,7 @@ std::unique_ptr<MemoryImage> ReanimatorCache::MakeCachedZombieFrame(ZombieType t
 		aZombie->ZombieInitialize(0, aRealType, false, nullptr, Zombie::ZOMBIE_WAVE_UI);
 		if (aHelmet)
 			aZombie->ModConvertToHelmet();
+		aZombie->mModWaterLook = aWaterGarg;
 		aZombie->mPosX = 40.0f;
 		aZombie->mPosY = 40.0f;
 		aZombie->Update(); // moves it into place, along with any attached head

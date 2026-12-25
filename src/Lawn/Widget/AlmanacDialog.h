@@ -28,7 +28,7 @@
 
 constexpr const int NUM_ALMANAC_SEEDS = 49;
 constexpr const int NUM_ALMANAC_ZOMBIES = 26;
-constexpr const int NUM_ALMANAC_ZOMBIES_PAGE_2 = 8;
+constexpr const int NUM_ALMANAC_ZOMBIES_PAGE_2 = 11;
 
 constexpr const float			ALMANAC_PLANT_POSITION_X		= 578.0f;
 constexpr const float			ALMANAC_PLANT_POSITION_Y		= 140.0f;

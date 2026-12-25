@@ -119,6 +119,8 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	mAnimPing = true;
 	mFrame = 0;
 	mShootingCounter = 0;
+	mModFrozenCounter = 0; // MY MOD
+	mModChilledCounter = 0;
 	mShakeOffsetX = 0.0f;
 	mShakeOffsetY = 0.0f;
 	mFrameLength = RandRangeInt(12, 18);
@@ -2750,6 +2752,10 @@ void Plant::UpdateReanim()
 
 	UpdateReanimColor();
 
+	// MY MOD: blue while frozen or chilled (attached heads take the body's colour)
+	if (mModFrozenCounter > 0 || mModChilledCounter > 0)
+		aBodyReanim->mColorOverride = Color(110, 150, 255, aBodyReanim->mColorOverride.mAlpha);
+
 	float aOffsetX = mShakeOffsetX;
 	float aOffsetY = PlantDrawHeightOffset(mBoard, this, mSeedType, mPlantCol, mRow);
 	float aScaleX = 1.0f, aScaleY = 1.0f;
@@ -2872,14 +2878,65 @@ void Plant::Update()
 
 	if (doUpdate)
 	{
-		UpdateAbilities();
-		Animate();
+		// MY MOD: frozen plants stop completely, chilled plants work at half speed
+		if (mModFrozenCounter > 0 && !mSquished && mState != PlantState::STATE_DOINGSPECIAL)
+		{
+			if (mRecentlyEatenCountdown > 0) mRecentlyEatenCountdown--;
+			if (mEatenFlashCountdown > 0) mEatenFlashCountdown--;
+			mModFrozenCounter--;
+		}
+		else
+		{
+			bool aSkip = false;
+			if (mModChilledCounter > 0)
+			{
+				mModChilledCounter--;
+				aSkip = IsOnBoard() && mBoard->mMainCounter % 2 == 0 && !mSquished && mState != PlantState::STATE_DOINGSPECIAL;
+			}
+			if (!aSkip)
+				UpdateAbilities();
+			Animate();
+		}
 
 		if (mPlantHealth < 0)
 			Die();
 
 		UpdateReanim();
+		if (mModFrozenCounter > 0)
+			ModHoldAnim(false); // MY MOD
 	}
+}
+
+// MY MOD
+// Remembers the current animation frames, or puts them back. Animation speeds are left alone,
+// so a game saved while a plant is frozen still loads with it moving.
+void Plant::ModHoldAnim(bool theRemember)
+{
+	const ReanimationID aIds[4] = { mBodyReanimID, mHeadReanimID, mHeadReanimID2, mHeadReanimID3 };
+	for (int i = 0; i < 4; i++)
+	{
+		Reanimation* aReanim = mApp->ReanimationTryToGet(aIds[i]);
+		if (aReanim == nullptr)
+			continue;
+
+		if (theRemember)
+			mModFrozenTime[i] = aReanim->mAnimTime;
+		else
+			aReanim->mAnimTime = mModFrozenTime[i];
+	}
+}
+
+void Plant::ModFreeze(int theFrozenTime, int theChillTime)
+{
+	if (mModFrozenCounter == 0)
+		ModHoldAnim(true);
+	mModFrozenCounter = theFrozenTime;
+	mModChilledCounter = std::max(mModChilledCounter, theChillTime);
+}
+
+void Plant::ModChill(int theTime)
+{
+	mModChilledCounter = std::max(mModChilledCounter, theTime);
 }
 
 bool Plant::NotOnGround()
@@ -4047,6 +4104,11 @@ void Plant::Draw(Graphics* g)
 				{
 					aBodyReanim->Draw(g);
 				}
+
+				// MY MOD: ice around a frozen plant
+				if (mModFrozenCounter > 0 && IMAGE_ICETRAP)
+					g->DrawImage(IMAGE_ICETRAP, static_cast<int>(aOffsetX) + 40 - IMAGE_ICETRAP->mWidth / 2,
+						static_cast<int>(aOffsetY) + 85 - IMAGE_ICETRAP->mHeight);
 			}
 		}
 		else

@@ -271,6 +271,10 @@ public:
 	bool                            HasNutHead() const { return mZombieType == ZombieType::ZOMBIE_DOOR; }
 	void                            ModConvertToHelmet();
 	void                            ModCallHelmet();
+	// MY MOD: water Gargantuar (and the snorkel Imp he throws), Ice-shroom zombie
+	bool                            IsWaterThrower() const;
+	void                            UpdateZombieIceShroomHead();
+	bool                            mModWaterLook = false; // almanac pictures only
 	void                            UpdateReanim();
 	void                            GetTrackPosition(const char* theTrackName, float& thePosX, float& thePosY);
 	void                            LoadPlainZombieReanim();

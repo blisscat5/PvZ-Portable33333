@@ -114,6 +114,8 @@ constinit const ZombieDefinition gZombieDefs[NUM_ZOMBIE_TYPES] = {
 	{ .mZombieType = ZOMBIE_SQUASH_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 3, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 2000, .mZombieName = "ZOMBIE" },
 	{ .mZombieType = ZOMBIE_TALLNUT_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 2000, .mZombieName = "ZOMBIE" },
 	{ .mZombieType = ZOMBIE_REDEYE_GARGANTUAR, .mReanimationType = REANIM_GARGANTUAR, .mZombieValue = 10, .mStartingLevel = 48, .mFirstAllowedWave = 15, .mPickWeight = 6000, .mZombieName = "REDEYED_GARGANTUAR" },
+	{ .mZombieType = ZOMBIE_SNOWPEA_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 3, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 2000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_ICESHROOM_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 3, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
 };
 
 static ZombieType gBossZombieList[] = {
@@ -907,8 +909,58 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mVariant = false;
 		break;
 	}
+	case ZombieType::ZOMBIE_SNOWPEA_HEAD:
+	{
+		LoadPlainZombieReanim();
+		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+		ReanimShowPrefix("anim_head2", RENDER_GROUP_HIDDEN);
+
+		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+		if (IsOnBoard())
+		{
+			aBodyReanim->SetFramesForLayer("anim_walk2");
+		}
+
+		ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName("anim_head1");
+		aTrackInstance->mImageOverride = IMAGE_BLANK;
+		Reanimation* aHeadReanim = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_SNOWPEA);
+		aHeadReanim->PlayReanim("anim_head_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+		mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
+		AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
+		aBodyReanim->mFrameBasePose = 0;
+		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 65.0f, -5.0f, 0.2f, -1.0f, 1.0f);
+
+		mPhaseCounter = 150;
+		mVariant = false;
+		break;
+	}
+
+	case ZombieType::ZOMBIE_ICESHROOM_HEAD:
+	{
+		LoadPlainZombieReanim();
+		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+		ReanimShowPrefix("anim_head", RENDER_GROUP_HIDDEN);
+		ReanimShowPrefix("Zombie_tie", RENDER_GROUP_HIDDEN);
+
+		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+		ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName("Zombie_body");
+		Reanimation* aHeadReanim = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_ICESHROOM);
+		aHeadReanim->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+		mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
+		AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
+		aBodyReanim->mFrameBasePose = 0;
+		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 55.0f, -5.0f, 0.2f, -1.0f, 1.0f);
+
+		mVariant = false;
+		mBodyHealth = 500;
+		int aDistance = 275 + Rand(175);
+		mPhaseCounter = static_cast<int>(aDistance / mVelX) * ZOMBIE_LIMP_SPEED_FACTOR;
+		break;
+	}
+
 	case ZombieType::ZOMBIE_CACHED_POLEVAULTER_WITH_POLE:
 	case ZombieType::ZOMBIE_CACHED_HELMET:
+	case ZombieType::ZOMBIE_CACHED_WATER_GARG:
 	case ZombieType::NUM_ZOMBIE_TYPES:
 	case ZombieType::NUM_CACHED_ZOMBIE_TYPES:
 	case ZombieType::ZOMBIE_INVALID:
@@ -945,6 +997,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mBodyMaxHealth = mBodyHealth;
 	mHelmMaxHealth = mHelmHealth;
 	mModHelmetTimer = 0; // MY MOD
+	mModWaterLook = false;
 	mShieldMaxHealth = mShieldHealth;
 	mFlyingMaxHealth = mFlyingHealth;
 	mDead = false;
@@ -2399,6 +2452,7 @@ void Zombie::UpdateZombiePeaHead()
 	if (!mHasHead)
 		return;
 
+	bool aSnow = mZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD;
 	if (mPhaseCounter == 35)
 	{
 		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
@@ -2421,20 +2475,21 @@ void Zombie::UpdateZombiePeaHead()
 		if (mMindControlled)  // hypnotized: fire a friendly pea instead
 		{
 			aOriginX += 90.0f * mScaleZombie;
-			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_PEA);
+			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, aSnow ? ProjectileType::PROJECTILE_SNOWPEA : ProjectileType::PROJECTILE_PEA);
 			aProjectile->mDamageRangeFlags = 1;
 		}
 		else
 		{
-			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
+			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, aSnow ? ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA : ProjectileType::PROJECTILE_ZOMBIE_PEA);
 			aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
 		}
 #else
-		Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
+		Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, aSnow ? ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA : ProjectileType::PROJECTILE_ZOMBIE_PEA);
 		aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
 #endif
 
-		mPhaseCounter = 150;
+		// the Snow Pea plant fires every 136 to 150 ticks
+		mPhaseCounter = aSnow ? 150 - Rand(15) : 150;
 	}
 }
 
@@ -2514,6 +2569,34 @@ void Zombie::UpdateZombieJalapenoHead()
 #endif
 		DieNoLoot();
 	}
+}
+
+// MY MOD: goes off like the Jalapeno zombie, then freezes and chills every plant
+void Zombie::UpdateZombieIceShroomHead()
+{
+	if (!mHasHead || mPhaseCounter != 0)
+		return;
+
+	mApp->PlayFoley(FoleyType::FOLEY_FROZEN);
+	mApp->AddPvzpParticle(400.0f, 300.0f, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_ICE_TRAP);
+
+	if (mMindControlled) // hypnotized: freeze the zombies instead
+	{
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			if (!aZombie->mDead && aZombie != this)
+				aZombie->HitIceTrap();
+		}
+	}
+	else
+	{
+		for (Plant* aPlant : mBoard->mPlants)
+		{
+			if (!aPlant->mDead)
+				aPlant->ModFreeze(500, 1500); // 5 seconds frozen, then 10 more chilled
+		}
+	}
+	DieNoLoot();
 }
 
 void Zombie::UpdateZombieGatlingHead()
@@ -3178,12 +3261,14 @@ void Zombie::UpdateZombieRiseFromGrave()
 				mZombiePhase = ZombiePhase::PHASE_JACK_IN_THE_BOX_RUNNING;
 				mPhaseCounter = static_cast<int>((450 + Rand(300)) / mVelX) * ZOMBIE_LIMP_SPEED_FACTOR;
 				break;
+			case ZombieType::ZOMBIE_ICESHROOM_HEAD:
 			case ZombieType::ZOMBIE_JALAPENO_HEAD:
 				mPhaseCounter = static_cast<int>((275 + Rand(175)) / mVelX) * ZOMBIE_LIMP_SPEED_FACTOR;
 				break;
 			case ZombieType::ZOMBIE_SQUASH_HEAD:
 				mZombiePhase = ZombiePhase::PHASE_SQUASH_PRE_LAUNCH;
 				break;
+			case ZombieType::ZOMBIE_SNOWPEA_HEAD:
 			case ZombieType::ZOMBIE_PEA_HEAD:
 			case ZombieType::ZOMBIE_GATLING_HEAD:
 				mPhaseCounter = 150;
@@ -3406,6 +3491,10 @@ void Zombie::UpdateZombiePool()
 	{
 		mAltitude--;
 		int aDepth = -40 * mScaleZombie;
+		if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR) // MY MOD
+			aDepth = -55;
+		else if (mZombieType == ZombieType::ZOMBIE_IMP)
+			aDepth = -25;
 		if (mAltitude <= aDepth)
 		{
 			mAltitude = aDepth;
@@ -4644,7 +4733,11 @@ void Zombie::UpdateActions()
 	{
 		UpdateZombieImp();
 	}
-	if (mZombieType == ZombieType::ZOMBIE_PEA_HEAD)
+	if (mZombieType == ZombieType::ZOMBIE_ICESHROOM_HEAD)
+	{
+		UpdateZombieIceShroomHead();
+	}
+	if (mZombieType == ZombieType::ZOMBIE_PEA_HEAD || mZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD)
 	{
 		UpdateZombiePeaHead();
 	}
@@ -5803,7 +5896,10 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	if (theDrawPos.mClipHeight > CLIP_HEIGHT_LIMIT)
 	{
 		float aDrawHeight = 120.0f - theDrawPos.mClipHeight + 71.0f;
-		g->SetClipRect(theDrawPos.mImageOffsetX - 200.0f, theDrawPos.mImageOffsetY + theDrawPos.mBodyY - 78.0f, 520, aDrawHeight);
+		if (IsWaterThrower()) // MY MOD: only cut off what is below the water
+			g->SetClipRect(theDrawPos.mImageOffsetX - 300.0f, theDrawPos.mImageOffsetY - 580.0f, 800, 700);
+		else
+			g->SetClipRect(theDrawPos.mImageOffsetX - 200.0f, theDrawPos.mImageOffsetY + theDrawPos.mBodyY - 78.0f, 520, aDrawHeight);
 	}
 
 	int aFadeAlpha = 255;
@@ -5967,7 +6063,35 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		}
 	}
 
+	// MY MOD: the Snorkel Zombie's snorkel on an Imp in the water
+	if (mZombieType == ZombieType::ZOMBIE_IMP && IsWaterThrower() && mHasHead && IMAGE_REANIM_ZOMBIE_SNORKLE_HEAD &&
+		mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED && aBodyReanim->TrackExists("anim_head1"))
+	{
+		SexyTransform2D aMatrix;
+		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("anim_head1"), aMatrix);
+		Image* aHead = IMAGE_REANIM_ZOMBIE_SNORKLE_HEAD;
+		PvzpDrawImageCenterScaledF(g, aHead, aMatrix.m02 - aHead->mWidth * 0.5f, aMatrix.m12 - aHead->mHeight * 0.5f, 0.7f, 0.7f);
+	}
+
 	g->ClearClipRect();
+
+	// MY MOD: the basic zombie's ducky tube, sized up for the Gargantuar
+	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR && (mModWaterLook || IsWaterThrower()) && !IsDeadOrDying() &&
+		mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED)
+	{
+		Reanimation aTube;
+		aTube.ReanimationInitializeType(0.0f, 0.0f, ReanimationType::REANIM_ZOMBIE);
+		aTube.SetFramesForLayer("anim_swim");
+		aTube.AssignRenderGroupToPrefix("", RENDER_GROUP_HIDDEN);
+		aTube.AssignRenderGroupToTrack("Zombie_duckytube", RENDER_GROUP_NORMAL);
+		aTube.OverrideScale(2.0f, 1.8f);
+		SexyTransform2D aMatrix;
+		aTube.GetTrackMatrix(aTube.FindTrackIndex("Zombie_duckytube"), aMatrix);
+		// move the tube so its middle sits around his waist, at the water line
+		aTube.SetPosition(theDrawPos.mImageOffsetX + 45.0f - aMatrix.m02, theDrawPos.mImageOffsetY + 108.0f - aMatrix.m12);
+		aTube.mColorOverride = aColorOverride;
+		aTube.DrawRenderGroup(g, RENDER_GROUP_NORMAL);
+	}
 }
 
 int Zombie::GetHelmDamageIndex()
@@ -7105,7 +7229,14 @@ void Zombie::PoolSplash(bool theInToPoolSound)
 
 void Zombie::CheckForPool()
 {
-	if (!Zombie::ZombieTypeCanGoInPool(mZombieType) || IsFlying())
+	// MY MOD: the Gargantuar and Imp swim too (but not while the Imp is still in the air)
+	bool aThrower = IsWaterThrower();
+	if (aThrower && (mZombiePhase == ZombiePhase::PHASE_IMP_GETTING_THROWN || mZombiePhase == ZombiePhase::PHASE_IMP_LANDING ||
+		mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_THROWING || mZombiePhase == ZombiePhase::PHASE_GARGANTUAR_SMASHING))
+	{
+		return;
+	}
+	if ((!Zombie::ZombieTypeCanGoInPool(mZombieType) && !aThrower) || IsFlying())
 	{
 		return;
 	}
@@ -8517,6 +8648,8 @@ bool Zombie::IsZombotany(ZombieType theZombieType)
 {
 	return
 		theZombieType == ZombieType::ZOMBIE_PEA_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_ICESHROOM_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_WALLNUT_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_TALLNUT_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_JALAPENO_HEAD ||
@@ -8534,6 +8667,8 @@ bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
 		theZombieType == ZombieType::ZOMBIE_SNORKEL ||
 		theZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER ||
 		theZombieType == ZombieType::ZOMBIE_PEA_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_ICESHROOM_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_WALLNUT_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_JALAPENO_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_GATLING_HEAD ||
@@ -8751,7 +8886,7 @@ void Zombie::RemoveButter()
 		Reanimation* aHeadReanim = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
 		if (aHeadReanim)
 		{
-			if (mZombieType == ZombieType::ZOMBIE_PEA_HEAD && aHeadReanim->IsAnimPlaying("anim_shooting"))
+			if ((mZombieType == ZombieType::ZOMBIE_PEA_HEAD || mZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD) && aHeadReanim->IsAnimPlaying("anim_shooting"))
 			{
 				aHeadReanim->mAnimRate = 35.0f;
 			}
@@ -9158,6 +9293,14 @@ void Zombie::ModCallHelmet()
 	}
 }
 
+// MY MOD: a Gargantuar or Imp in a water lane
+bool Zombie::IsWaterThrower() const
+{
+	return (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_IMP) && mBoard &&
+		mFromWave != Zombie::ZOMBIE_WAVE_CUTSCENE && mBoard->StageHasPool() && mRow >= 0 && mRow < MAX_GRID_SIZE_Y &&
+		mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL;
+}
+
 void Zombie::DetachShield()
 {
 	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
@@ -9434,6 +9577,8 @@ void Zombie::UpdateDeath()
 		case ZombieType::ZOMBIE_PAIL:
 		case ZombieType::ZOMBIE_DOOR:
 		case ZombieType::ZOMBIE_PEA_HEAD:
+		case ZombieType::ZOMBIE_SNOWPEA_HEAD:
+		case ZombieType::ZOMBIE_ICESHROOM_HEAD:
 		case ZombieType::ZOMBIE_WALLNUT_HEAD:
 		case ZombieType::ZOMBIE_TALLNUT_HEAD:
 		case ZombieType::ZOMBIE_JALAPENO_HEAD:

@@ -2530,6 +2530,11 @@ bool Board::RowCanHaveZombieType(int theRow, ZombieType theZombieType)
 	{
 		return false;
 	}
+	// MY MOD: on pool levels, Gargantuars always come through the water
+	if (theZombieType == ZombieType::ZOMBIE_GARGANTUAR && StageHasPool())
+	{
+		return mPlantRow[theRow] == PlantRowType::PLANTROW_POOL;
+	}
 	if (mPlantRow[theRow] == PlantRowType::PLANTROW_POOL && !Zombie::ZombieTypeCanGoInPool(theZombieType) && theZombieType != ZombieType::ZOMBIE_BALLOON)
 	{
 		return false;
