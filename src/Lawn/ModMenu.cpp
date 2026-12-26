@@ -107,11 +107,11 @@ namespace
 			!theBoard->HasLevelAwardDropped();
 	}
 
-	void DrawHp(Graphics* g, int theHp, const Rect& theObject, const Color& theColor)
+	void DrawHp(Graphics* g, int theHp, const Rect& theObject, const Color& theColor, int theLine = 0)
 	{
 		std::string aText = std::to_string(theHp);
 		int x = theObject.mX + theObject.mWidth / 2 - g->StringWidth(aText) / 2;
-		int y = theObject.mY - 4;
+		int y = theObject.mY - 4 - theLine * 13;
 		g->SetColor(Color(0, 0, 0));
 		g->DrawString(aText, x + 1, y + 1); // shadow so it's readable
 		g->SetColor(theColor);
@@ -190,9 +190,15 @@ void ModMenuDraw(Board* theBoard, Graphics* g)
 		{
 			if (aZombie->mDead || aZombie->IsDeadOrDying())
 				continue;
-			// body + hat + held shield + balloon
-			int aHp = aZombie->mBodyHealth + aZombie->mHelmHealth + aZombie->mShieldHealth + aZombie->mFlyingHealth;
-			DrawHp(g, aHp, aZombie->GetZombieRect(), Color(255, 90, 90));
+			// bottom: health (red), above it T1 armor (yellow), above that T2 armor (blue)
+			Rect aRect = aZombie->GetZombieRect();
+			DrawHp(g, aZombie->mBodyHealth, aRect, Color(255, 90, 90));
+			int aLine = 1;
+			int aArmor1 = aZombie->mHelmHealth + aZombie->mFlyingHealth;
+			if (aArmor1 > 0)
+				DrawHp(g, aArmor1, aRect, Color(255, 220, 60), aLine++);
+			if (aZombie->mShieldHealth > 0)
+				DrawHp(g, aZombie->mShieldHealth, aRect, Color(120, 200, 255), aLine);
 		}
 	}
 

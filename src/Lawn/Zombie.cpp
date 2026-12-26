@@ -306,7 +306,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mShieldType = ShieldType::SHIELDTYPE_DOOR;
 		mShieldHealth = 1100;
 		LoadPlainZombieReanim();
-		// MY MOD: wall-nut head behind the screen door
+		// MY MOD: difficulty 3 has a wall-nut head behind the door, lower difficulties a cone
+		if (ModDifficulty(mApp) >= 3)
 		{
 			ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
 			ReanimShowPrefix("anim_head", RENDER_GROUP_HIDDEN);
@@ -323,6 +324,13 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 
 			mHelmType = HelmType::HELMTYPE_WALLNUT;
 			mHelmHealth = 1100;
+		}
+		else
+		{
+			ReanimShowPrefix("anim_cone", RENDER_GROUP_NORMAL);
+			ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+			mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
+			mHelmHealth = 370;
 		}
 		AttachShield();
 		break;
@@ -675,7 +683,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mZombieAttackRect = Rect(20, 0, 50, 115);
 		mZombiePhase = ZombiePhase::PHASE_NEWSPAPER_READING;
 		mShieldType = ShieldType::SHIELDTYPE_NEWSPAPER;
-		mShieldHealth = 150;
+		mShieldHealth = ModDifficulty(mApp) >= 3 ? 300 : 150; // MY MOD
 		mVariant = false;
 		AttachShield();
 		mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE; // MY MOD
@@ -704,7 +712,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		aPropellerReanim->mLoopType = ReanimLoopType::REANIM_LOOP_FULL_LAST_FRAME;
 		aPropellerReanim->AttachToAnotherReanimation(aBodyReanim, "hat");
 
-		mFlyingHealth = 20;
+		mFlyingHealth = 60; // MY MOD: three Cactus shots
 		mZombieRect = Rect(36, 30, 42, 115);
 		mZombieAttackRect = Rect(20, 30, 50, 115);
 		mVariant = false;
@@ -1022,6 +1030,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mBodyMaxHealth = mBodyHealth;
 	mHelmMaxHealth = mHelmHealth;
 	mModHelmetTimer = 0; // MY MOD
+	mModAliveTimer = 0;
+	mModImmune = false;
 	mModWaterLook = false;
 	mShieldMaxHealth = mShieldHealth;
 	mFlyingMaxHealth = mFlyingHealth;
@@ -1366,6 +1376,12 @@ void Zombie::PickRandomSpeed()
 		}
 	}
 
+	// MY MOD: faster Jack-in-the-Box; the Digger tunnels faster, and from difficulty 2 walks faster
+	if (mZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX)
+		mVelX *= 1.2f;
+	if (mZombieType == ZombieType::ZOMBIE_DIGGER && (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING || ModDifficulty(mApp) >= 2))
+		mVelX *= 1.5f;
+
 	UpdateAnimSpeed();
 }
 
@@ -1617,20 +1633,6 @@ void Zombie::UpdateZombiePogo()
 		mAltitude += HIGH_GROUND_HEIGHT;
 	}
 
-	if (mZombiePhase == ZombiePhase::PHASE_POGO_FORWARD_BOUNCE_2 && mPhaseCounter == 70)
-	{
-		Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
-		if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT)
-		{
-			mApp->PlayFoley(FoleyType::FOLEY_BONK);
-			mApp->AddPvzpParticle(aPlant->mX + 60, aPlant->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
-
-			mShieldType = ShieldType::SHIELDTYPE_NONE;
-			PogoBreak(0U);
-			return;
-		}
-	}
-
 	if (mPhaseCounter != 0)
 		return;
 
@@ -1648,18 +1650,30 @@ void Zombie::UpdateZombiePogo()
 		return;
 	}
 
-	if (mZombiePhase == ZombiePhase::PHASE_POGO_HIGH_BOUNCE_1)
+	// MY MOD: he clears Tall-nuts after stopping twice as long; from difficulty 2 other plants don't stop him
+	int aDifficulty = ModDifficulty(mApp);
+	bool aTall = aPlant->mSeedType == SeedType::SEED_TALLNUT;
+	bool aJump;
+	if (aTall)
+		aJump = mZombiePhase == ZombiePhase::PHASE_POGO_HIGH_BOUNCE_2;
+	else
+		aJump = aDifficulty >= 2 || mZombiePhase == ZombiePhase::PHASE_POGO_HIGH_BOUNCE_1;
+
+	if (aJump)
 	{
-		mZombiePhase = ZombiePhase::PHASE_POGO_FORWARD_BOUNCE_2;
-		mVelX = (mX - aPlant->mX + 60) / static_cast<float>(POGO_BOUNCE_TIME);
-		mPhaseCounter = POGO_BOUNCE_TIME;
+		mZombiePhase = aTall ? ZombiePhase::PHASE_POGO_FORWARD_BOUNCE_7 : ZombiePhase::PHASE_POGO_FORWARD_BOUNCE_2;
+		float aDistance = static_cast<float>(mX - aPlant->mX + 60);
+		if (aDifficulty >= 3)
+			aDistance += 80.0f; // two tiles at a time
+		mVelX = aDistance / POGO_BOUNCE_TIME;
 	}
 	else
 	{
-		mZombiePhase = ZombiePhase::PHASE_POGO_HIGH_BOUNCE_1;
+		mZombiePhase = aTall && mZombiePhase == ZombiePhase::PHASE_POGO_HIGH_BOUNCE_1 ?
+			ZombiePhase::PHASE_POGO_HIGH_BOUNCE_2 : ZombiePhase::PHASE_POGO_HIGH_BOUNCE_1;
 		mVelX = 0.0f;
-		mPhaseCounter = POGO_BOUNCE_TIME;
 	}
+	mPhaseCounter = POGO_BOUNCE_TIME;
 }
 
 void Zombie::ZombieCatapultFire(Plant* thePlant)
@@ -1789,6 +1803,11 @@ void Zombie::LandFlyer(unsigned int theDamageFlags)
 		mApp->PlaySample(SOUND_BALLOON_POP);
 		mZombiePhase = ZombiePhase::PHASE_BALLOON_POPPING;
 		PlayZombieReanim("anim_pop", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
+		if (mHelmType == HelmType::HELMTYPE_NONE && ModDifficulty(mApp) >= 2) // MY MOD: lands wearing a cone
+		{
+			mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
+			mHelmHealth = mHelmMaxHealth = 370;
+		}
 	}
 
 	if (mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL)
@@ -2233,6 +2252,7 @@ void Zombie::UpdateZombieJackInTheBox()
 
 			int aPosX = mX + mWidth / 2;
 			int aPosY = mY + mHeight / 2;
+			mModImmune = true; // he may live through his own blast
 			if (mMindControlled)
 			{
 				mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, JACK_IN_THE_BOX_ZOMBIE_RADIUS, 1, true, 127);
@@ -2245,13 +2265,58 @@ void Zombie::UpdateZombieJackInTheBox()
 
 			mApp->AddPvzpParticle(aPosX, aPosY, Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_TOP, 0, 0), ParticleEffect::PARTICLE_JACKEXPLODE);
 			mBoard->ShakeBoard(4, -6);
-			DieNoLoot();
+			mModImmune = false;
+			if (ModDifficulty(mApp) >= 2 && !mApp->IsScaryPotterLevel()) // MY MOD
+				ModJackSurvives();
+			else
+				DieNoLoot();
 
 			if (mApp->IsScaryPotterLevel())
 			{
 				mBoard->mChallenge->ScaryPotterJackExplode(aPosX, aPosY);
 			}
 		}
+	}
+}
+
+// MY MOD: the box, its handle and the clown (his arms and body tracks stay)
+void Zombie::ModShowJackBox(bool theShow)
+{
+	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (aBodyReanim == nullptr)
+		return;
+
+	for (int i = 0; i < aBodyReanim->mDefinition->mTracks.count; i++)
+	{
+		std::string aName = aBodyReanim->mDefinition->mTracks.tracks[i].mName;
+		for (char& aChar : aName)
+			aChar = static_cast<char>(std::tolower(static_cast<unsigned char>(aChar)));
+		if (aName.starts_with("zombie_jackbox_"))
+			aName = aName.substr(15);
+		if (aName.find("box") != std::string::npos || aName.find("handle") != std::string::npos || aName.find("clown") != std::string::npos)
+			aBodyReanim->mTrackInstances[i].mRenderGroup = theShow ? RENDER_GROUP_NORMAL : RENDER_GROUP_HIDDEN;
+	}
+}
+
+// From difficulty 2 he survives going off. On 3 he gets his box back for one more go.
+void Zombie::ModJackSurvives()
+{
+	mIsEating = false;
+	if (ModDifficulty(mApp) >= 3 && mTargetCol != 1) // mTargetCol 1: second box already handed out
+	{
+		mTargetCol = 1;
+		mZombiePhase = ZombiePhase::PHASE_JACK_IN_THE_BOX_RUNNING;
+		ModShowJackBox(true);
+		StartWalkAnim(20);
+		mPhaseCounter = static_cast<int>((225 + Rand(200)) / mVelX) * ZOMBIE_LIMP_SPEED_FACTOR;
+		StartZombieSound();
+	}
+	else
+	{
+		mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
+		mPhaseCounter = 0;
+		ModShowJackBox(false);
+		StartWalkAnim(20);
 	}
 }
 
@@ -2596,6 +2661,48 @@ void Zombie::ModOnRemoved()
 		return;
 
 	int aDifficulty = ModDifficulty(mApp);
+	// a Balloon zombie leaves a gravestone as far right in his lane as possible
+	if (mZombieType == ZombieType::ZOMBIE_BALLOON && aDifficulty >= 3 && !mBoard->StageHasRoof())
+	{
+		if (mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL)
+		{
+			// no graves on water: a Newspaper zombie walks into a random ground lane instead
+			std::vector<int> aRows;
+			for (int i = 0; i < MAX_GRID_SIZE_Y; i++)
+			{
+				if (mBoard->mPlantRow[i] == PlantRowType::PLANTROW_NORMAL)
+					aRows.push_back(i);
+			}
+			if (!aRows.empty())
+				mBoard->AddZombieInRow(ZombieType::ZOMBIE_NEWSPAPER, aRows[Rand(static_cast<int>(aRows.size()))], mFromWave);
+		}
+		else
+		{
+			// the rightmost tile with no grave and no plant, or failing that no grave
+			int aCol = -1;
+			for (int x = MAX_GRID_SIZE_X - 1; x >= 0 && aCol < 0; x--)
+			{
+				if (mBoard->CanAddGraveStoneAt(x, mRow) && !mBoard->GetTopPlantAt(x, mRow, PlantPriority::TOPPLANT_ANY))
+					aCol = x;
+			}
+			for (int x = MAX_GRID_SIZE_X - 1; x >= 0 && aCol < 0; x--)
+			{
+				if (mBoard->CanAddGraveStoneAt(x, mRow))
+					aCol = x;
+			}
+			if (aCol >= 0)
+			{
+				mBoard->mEnableGraveStones = true;
+				mBoard->AddAGraveStone(aCol, mRow);
+				for (Plant* aPlant : mBoard->mPlants)
+				{
+					if (!aPlant->mDead && aPlant->mPlantCol == aCol && aPlant->mRow == mRow)
+						aPlant->Die();
+				}
+				mApp->PlayFoley(FoleyType::FOLEY_GRAVESTONE_RUMBLE);
+			}
+		}
+	}
 	if (mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER && mTargetCol != 777) // 777: already revived once
 	{
 		int aChance = aDifficulty == 1 ? 10 : aDifficulty == 2 ? 20 : 100;
@@ -5087,11 +5194,15 @@ void Zombie::UpdatePlaying()
 	if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mHasHead && !mMindControlled && !IsDeadOrDying() &&
 		!IsImmobilizied() && mPosX <= 780.0f && mFromWave != Zombie::ZOMBIE_WAVE_WINNER && !mApp->IsIZombieLevel())
 	{
-		if (++mModHelmetTimer >= 1000)
+		int aDifficulty = ModDifficulty(mApp);
+		if (++mModHelmetTimer >= (aDifficulty == 1 ? 1500 : 1000))
 		{
 			mModHelmetTimer = 0;
 			ModCallHelmet();
 		}
+		// difficulty 3: after 25 seconds he brings on a team mate, once
+		if (aDifficulty >= 3 && ++mModAliveTimer == 2500)
+			mBoard->AddZombie(ZombieType::ZOMBIE_FOOTBALL, mFromWave);
 	}
 	if (mZombieType != ZombieType::ZOMBIE_FOOTBALL && mHelmType == HelmType::HELMTYPE_FOOTBALL)
 		ModHelmetOffset(mApp); // loads the helmet art (needed after loading a saved game)
@@ -7654,6 +7765,8 @@ void Zombie::EatPlant(Plant* thePlant)
 	}
 
 	thePlant->mPlantHealth -= DAMAGE_PER_EAT;
+	if (mZombieType == ZombieType::ZOMBIE_DIGGER && ModDifficulty(mApp) >= 3) // MY MOD: eats 10x faster
+		thePlant->mPlantHealth -= DAMAGE_PER_EAT * 9;
 	if (mZombieType == ZombieType::ZOMBIE_FLAG && mShieldType == ShieldType::SHIELDTYPE_NONE) // MY MOD
 		thePlant->mPlantHealth -= DAMAGE_PER_EAT;
 	thePlant->mRecentlyEatenCountdown = 50;
@@ -7869,6 +7982,11 @@ void Zombie::DropLoot()
 		mBoard->AddCoin(aCenterX - 30, aCenterY, CoinType::COIN_DIAMOND, CoinMotion::COIN_MOTION_COIN);
 		mBoard->AddCoin(aCenterX - 40, aCenterY, CoinType::COIN_DIAMOND, CoinMotion::COIN_MOTION_COIN);
 		mBoard->AddCoin(aCenterX - 50, aCenterY, CoinType::COIN_DIAMOND, CoinMotion::COIN_MOTION_COIN);
+		// MY MOD: bonus diamonds
+		int aDifficulty = ModDifficulty(mApp);
+		int aExtra = aDifficulty == 1 ? 2 : aDifficulty == 2 ? 3 : 5;
+		for (int i = 0; i < aExtra; i++)
+			mBoard->AddCoin(aCenterX - 10 + 10 * i, aCenterY, CoinType::COIN_DIAMOND, CoinMotion::COIN_MOTION_COIN);
 	}
 	else
 	{
@@ -7879,7 +7997,7 @@ void Zombie::DropLoot()
 void Zombie::DieWithLoot()
 {
 	// MY MOD: the newspaper zombie leaves a gravestone behind
-	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && !mDead && IsOnBoard() && !mMindControlled &&
+	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && ModDifficulty(mApp) >= 2 && !mDead && IsOnBoard() && !mMindControlled &&
 		!mBoard->StageHasPool() && !mBoard->StageHasRoof() && mFromWave >= 0)
 	{
 		int aCol = std::clamp(static_cast<int>((mPosX - 15.0f) / 80.0f + 0.5f), 0, 8);
@@ -9032,7 +9150,7 @@ void Zombie::HitIceTrap()
 
 	ApplyChill(true);
 	// MY MOD: the screen door zombie gets chilled and hurt, but never frozen
-	if (mZombieType == ZombieType::ZOMBIE_DOOR)
+	if (mZombieType == ZombieType::ZOMBIE_DOOR && ModDifficulty(mApp) >= 2)
 	{
 		TakeDamage(20, 1U);
 		return;
@@ -9504,7 +9622,7 @@ void Zombie::ModNovaHit()
 // MY MOD: an instakill only knocks the screen door off a screen door zombie
 bool Zombie::ResistInstaKill()
 {
-	if (mZombieType != ZombieType::ZOMBIE_DOOR || mModNova)
+	if (mZombieType != ZombieType::ZOMBIE_DOOR || mModNova || ModDifficulty(mApp) < 2)
 		return false;
 
 	if (mShieldType == ShieldType::SHIELDTYPE_DOOR)

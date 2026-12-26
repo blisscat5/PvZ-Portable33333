@@ -122,6 +122,11 @@ void ModDrawDoomCob(Graphics* g, float theX, float theY, float theScaleX, float 
 		aScale * theScaleX, aScale * theScaleY);
 }
 
+void ModDrawDoomCobHeld(Graphics* g, float theX, float theY)
+{
+	ModDrawDoomCob(g, theX - 40.0f, theY - 58.0f, 2.0f, 2.0f);
+}
+
 void ModStartDoomCob(Board* theBoard, int theGridX, int theGridY)
 {
 	GridItem* aItem = theBoard->mGridItems.DataArrayAlloc();
@@ -175,5 +180,5 @@ void ModDrawDoomCobItem(Graphics* g, GridItem* theItem)
 		return;
 
 	float aHeight = theItem->mGridItemCounter * 5.0f; // drops from well above the screen
-	ModDrawDoomCob(g, theItem->mPosX - 16.0f, theItem->mPosY - aHeight - 36.0f, 1.4f, 1.4f);
+	ModDrawDoomCob(g, theItem->mPosX - 72.0f, theItem->mPosY - aHeight - 145.0f, 2.8f, 2.8f);
 }

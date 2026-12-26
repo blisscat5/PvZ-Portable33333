@@ -15,6 +15,8 @@ SeedType ModSeedAtRank(int theRank);
 
 // theX, theY is the corner of the 80x80 box an ordinary plant would be drawn in
 void ModDrawDoomCob(Sexy::Graphics* g, float theX, float theY, float theScaleX, float theScaleY);
+// the twice-size picture shown while you are holding it; theX, theY is the tile corner
+void ModDrawDoomCobHeld(Sexy::Graphics* g, float theX, float theY);
 void ModStartDoomCob(Board* theBoard, int theGridX, int theGridY);
 void ModUpdateDoomCob(GridItem* theItem);
 void ModDrawDoomCobItem(Sexy::Graphics* g, GridItem* theItem);

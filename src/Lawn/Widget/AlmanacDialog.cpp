@@ -593,10 +593,10 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 			aGimmick = "A Tall-nut stops him.\n\nDifficulty 1: one vault over 2 tiles\nDifficulty 2: vaults twice\nDifficulty 3: vaults twice, crushing plants";
 			break;
 		case ZombieType::ZOMBIE_DOOR:
-			aGimmick = "A Wall-nut head behind a screen door.\n\nInstant kills only break the door, and do nothing once it is gone. Can be chilled but never frozen.";
+			aGimmick = "Wears a cone behind his screen door.\n\nDifficulty 2: instant kills only break the door, never frozen\nDifficulty 3: Wall-nut head instead of the cone";
 			break;
 		case ZombieType::ZOMBIE_FOOTBALL:
-			aGimmick = "Every 10 seconds, gives a football helmet to a basic zombie, then a Conehead, then a Buckethead.\n\nWith none around, he calls in a new Helmet zombie.";
+			aGimmick = "Gives football helmets to basics, Coneheads, then Bucketheads, or calls a Helmet zombie.\n\nDifficulty 1: every 15s\nDifficulty 2: every 10s\nDifficulty 3: and a second Football after 25s";
 			break;
 		case ZombieType::ZOMBIE_PAIL:
 			aGimmick = "When damage knocks his bucket off, he lunges to the nearest plant ahead.\n\nDifficulty 1: no damage\nDifficulty 2: 300 damage\nDifficulty 3: kills it";
@@ -620,7 +620,22 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 			aGimmick = "Jumps over Tall-nuts.\n\nDifficulty 2: ignores empty Lily Pads\nDifficulty 3: jumps 2 tiles, but only 1 over a Tall-nut";
 			break;
 		case ZombieType::ZOMBIE_NEWSPAPER:
-			aGimmick = "Wears a cone.\n\nOn death he leaves a gravestone that crushes plants. If a grave is already there, a Buckethead rises.";
+			aGimmick = "Wears a cone.\n\nDifficulty 2: leaves a gravestone, or a Buckethead on an old one\nDifficulty 3: and his paper is twice as tough";
+			break;
+		case ZombieType::ZOMBIE_JACK_IN_THE_BOX:
+			aGimmick = "Moves 1.2x faster.\n\nDifficulty 2: survives his explosion\nDifficulty 3: gets a second box first";
+			break;
+		case ZombieType::ZOMBIE_BALLOON:
+			aGimmick = "His balloon takes three Cactus shots.\n\nDifficulty 2: lands wearing a cone\nDifficulty 3: leaves a gravestone, or sends a Newspaper zombie if over water";
+			break;
+		case ZombieType::ZOMBIE_DIGGER:
+			aGimmick = "Digs 1.5x faster.\n\nDifficulty 2: walks 1.5x faster\nDifficulty 3: eats 10x faster";
+			break;
+		case ZombieType::ZOMBIE_POGO:
+			aGimmick = "Clears Tall-nuts after a long pause.\n\nDifficulty 2: no pause for other plants\nDifficulty 3: jumps 2 tiles at a time";
+			break;
+		case ZombieType::ZOMBIE_YETI:
+			aGimmick = "Drops extra diamonds.\n\nDifficulty 1: 2 more\nDifficulty 2: 3 more\nDifficulty 3: 5 more";
 			break;
 		default:
 			break;
@@ -632,9 +647,9 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 	// MY MOD: show real health instead of the vague "Toughness" rating
 	if (aDescribed && mZombie)
 	{
-		// body + hat + held shield + balloon, read from the zombie on display
-		int aHealth = mZombie->mBodyHealth + mZombie->mHelmHealth + mZombie->mShieldHealth + mZombie->mFlyingHealth;
-		std::string aStat = "Health:{STAT} " + std::to_string(aHealth);
+		// health + T1 armor (hats, balloon) + T2 armor (held shields), read from the zombie on display
+		std::string aStat = "Health:{STAT} " + std::to_string(mZombie->mBodyHealth) + " + " +
+			std::to_string(mZombie->mHelmHealth + mZombie->mFlyingHealth) + " + " + std::to_string(mZombie->mShieldHealth);
 		size_t aStart = aDescription.find("Toughness");
 		if (aStart == std::string::npos)
 		{

@@ -272,6 +272,10 @@ public:
 	bool                            ModSurvivesInstaKill() const { return !mModNova && mBodyHealth + mHelmHealth + mShieldHealth + mFlyingHealth > 1800; }
 	void                            ModNovaHit(); // the Doom Cob
 	bool                            mModNova = false;
+	bool                            mModImmune = false; // skips its own blast
+	int32_t                         mModAliveTimer = 0; // football zombie
+	void                            ModJackSurvives();
+	void                            ModShowJackBox(bool theShow);
 	const char*                     ModHeadTrack();
 	Zombie*                         ModFindBackup(Zombie* theLeader, int theSlot);
 	void                            ModOnRemoved();

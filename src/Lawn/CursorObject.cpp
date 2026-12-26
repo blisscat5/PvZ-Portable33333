@@ -24,6 +24,7 @@
 #include "ZenGarden.h"
 #include "../LawnApp.h"
 #include "CursorObject.h"
+#include "ModDoomCob.h"
 #include "../Resources.h"
 #include "../PvzpLib/Reanimator.h"
 #include "widget/WidgetManager.h"
@@ -201,7 +202,10 @@ void CursorObject::Draw(Graphics* g)
 			aOffsetY -= 70.0f;
 		}
 
-		Plant::DrawSeedType(g, mType, mImitaterType, DrawVariation::VARIATION_NORMAL, aOffsetX, aOffsetY);
+		if (mType == SEED_DOOMCOB) // MY MOD
+			ModDrawDoomCobHeld(g, aOffsetX, aOffsetY);
+		else
+			Plant::DrawSeedType(g, mType, mImitaterType, DrawVariation::VARIATION_NORMAL, aOffsetX, aOffsetY);
 		break;
 	}
 
@@ -324,7 +328,10 @@ void CursorPreview::Draw(Graphics* g)
 			aOffsetX = 0.0f;
 		}
 
-		Plant::DrawSeedType(g, mBoard->mCursorObject->mType, mBoard->mCursorObject->mImitaterType, DrawVariation::VARIATION_NORMAL, aOffsetX, aOffsetY);
+		if (mBoard->mCursorObject->mType == SEED_DOOMCOB) // MY MOD
+			ModDrawDoomCobHeld(g, aOffsetX, aOffsetY);
+		else
+			Plant::DrawSeedType(g, mBoard->mCursorObject->mType, mBoard->mCursorObject->mImitaterType, DrawVariation::VARIATION_NORMAL, aOffsetX, aOffsetY);
 	}
 
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_COLUMN)

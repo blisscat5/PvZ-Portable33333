@@ -192,7 +192,8 @@ namespace
 			{
 				aZombie->mZombiePhase = aType == ZombieType::ZOMBIE_SNORKEL ?
 					ZombiePhase::PHASE_SNORKEL_INTO_POOL : ZombiePhase::PHASE_DOLPHIN_INTO_POOL;
-				aZombie->mVelX = 0.2f;
+				if (aType == ZombieType::ZOMBIE_SNORKEL)
+					aZombie->mVelX = 0.2f; // the Dolphin Rider keeps his own speed
 				aZombie->PlayZombieReanim("anim_jumpinpool", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 16.0f);
 			}
 		}
@@ -274,7 +275,9 @@ void SandboxDraw(Board* theBoard, Graphics* g)
 		Graphics aGhost(*g);
 		aGhost.SetColorizeImages(true);
 		aGhost.SetColor(Color(255, 255, 255, 150));
-		if (gHeld == Held::PLANT)
+		if (gHeld == Held::PLANT && gSeed == SEED_DOOMCOB)
+			ModDrawDoomCobHeld(&aGhost, static_cast<float>(aMouseX - 40), static_cast<float>(aMouseY - 40));
+		else if (gHeld == Held::PLANT)
 			aApp->mReanimatorCache->DrawCachedPlant(&aGhost, aMouseX - 40, aMouseY - 40, gSeed, DrawVariation::VARIATION_NORMAL);
 		else
 			DrawZombiePicture(aApp, &aGhost, aMouseX - 36, aMouseY - 50, gZombie);
