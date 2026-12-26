@@ -488,6 +488,9 @@ inline constexpr ZombieAllowedLevels gZombieAllowedLevels[NUM_ZOMBIE_TYPES] = {
 	{ ZOMBIE_REDEYE_GARGANTUAR, {0} },
 	{ ZOMBIE_SNOWPEA_HEAD, {0} },
 	{ ZOMBIE_ICESHROOM_HEAD, {0} },
+	{ ZOMBIE_THREEPEATER_HEAD, {0} },
+	{ ZOMBIE_FUMESHROOM_HEAD, {0} },
+	{ ZOMBIE_UMBRELLA_HEAD, {0} },
 };
 
 inline constexpr SeedType gArtChallengeWallnut[MAX_GRID_SIZE_Y][MAX_GRID_SIZE_X] = {

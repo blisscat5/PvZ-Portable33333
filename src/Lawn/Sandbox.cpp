@@ -68,6 +68,9 @@ namespace
 		case ZombieType::ZOMBIE_TALLNUT_HEAD:        return "Tall-nut Zombie";
 		case ZombieType::ZOMBIE_SNOWPEA_HEAD:        return "Snow Pea Zombie";
 		case ZombieType::ZOMBIE_ICESHROOM_HEAD:      return "Ice-shroom Zombie";
+		case ZombieType::ZOMBIE_THREEPEATER_HEAD:    return "Threepeater Zombie";
+		case ZombieType::ZOMBIE_FUMESHROOM_HEAD:     return "Fume-shroom Zombie";
+		case ZombieType::ZOMBIE_UMBRELLA_HEAD:       return "Umbrella Leaf Zombie";
 		case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:   return "Red-eye Gargantuar";
 		case ZombieType::ZOMBIE_CACHED_HELMET:       return "Helmet Zombie";
 		default:

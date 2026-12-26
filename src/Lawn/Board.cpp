@@ -673,6 +673,12 @@ void Board::PickZombieWaves()
 				PutZombieInWave(ZombieType::ZOMBIE_SNOWPEA_HEAD, aWave, &aZombiePicker);
 			if (aWave == 2 || aWave >= 4)
 				PutZombieInWave(ZombieType::ZOMBIE_ICESHROOM_HEAD, aWave, &aZombiePicker);
+			if (aWave == 3 || aWave >= 5)
+				PutZombieInWave(ZombieType::ZOMBIE_THREEPEATER_HEAD, aWave, &aZombiePicker);
+			if (aWave == 4 || aWave >= 6)
+				PutZombieInWave(ZombieType::ZOMBIE_FUMESHROOM_HEAD, aWave, &aZombiePicker);
+			if (aWave >= 5)
+				PutZombieInWave(ZombieType::ZOMBIE_UMBRELLA_HEAD, aWave, &aZombiePicker);
 			if (aWave % 3 == 0 && aWave > 0)
 				PutZombieInWave(ZombieType::ZOMBIE_GARGANTUAR, aWave, &aZombiePicker);
 			if (aWave >= 4)

@@ -32,8 +32,8 @@
 int gPvzpStringFormatCount;
 PvzpStringListFormat* gPvzpStringFormats;
 
-const int gLawnStringFormatCount = 12;
-PvzpStringListFormat gLawnStringFormats[12] = {
+const int gLawnStringFormatCount = 14;
+PvzpStringListFormat gLawnStringFormats[14] = {
 	{ "NORMAL",           nullptr,    Color(40,   50,     90,     255),       0,      0U },
 	{ "FLAVOR",           nullptr,    Color(143,  67,     27,     255),       0,      1U },
 	{ "KEYWORD",          nullptr,    Color(143,  67,     27,     255),       0,      0U },
@@ -46,6 +46,8 @@ PvzpStringListFormat gLawnStringFormats[12] = {
 	{ "EXTRASHORTLINE",   nullptr,    Color(0,    0,      0,      0),         -14,    0U },
 	{ "CREDITS1",         nullptr,    Color(0,    0,      0,      0),         3,      0U },
 	{ "CREDITS2",         nullptr,    Color(0,    0,      0,      0),         2,      0U } // wrong size (2 duplicates)
+	,{ "ARMOR1",           nullptr,    Color(165,  115,    0,      255),       0,      0U }, // MY MOD: darker yellow and blue,
+	{ "ARMOR2",           nullptr,    Color(25,   90,     190,    255),       0,      0U }  // readable on the almanac
 };
 
 PvzpStringListFormat::PvzpStringListFormat()

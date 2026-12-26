@@ -39,7 +39,8 @@
 // MY MOD
 static bool IsZombiePea(ProjectileType theType)
 {
-	return theType == ProjectileType::PROJECTILE_ZOMBIE_PEA || theType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA;
+	return theType == ProjectileType::PROJECTILE_ZOMBIE_PEA || theType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA ||
+		theType == ProjectileType::PROJECTILE_ZOMBIE_FIREPEA;
 }
 
 constinit const ProjectileDefinition gProjectileDefinition[] = {
@@ -57,7 +58,8 @@ constinit const ProjectileDefinition gProjectileDefinition[] = {
 	{ .mProjectileType = ProjectileType::PROJECTILE_COBBIG, .mImageRow = 0, .mDamage = 300 },
 	{ .mProjectileType = ProjectileType::PROJECTILE_BUTTER, .mImageRow = 0, .mDamage = 40 },
 	{ .mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_PEA, .mImageRow = 0, .mDamage = 20 },
-	{ .mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA, .mImageRow = 0, .mDamage = 20 }
+	{ .mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA, .mImageRow = 0, .mDamage = 20 },
+	{ .mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_FIREPEA, .mImageRow = 0, .mDamage = 40 }
 };
 
 Projectile::Projectile()
@@ -510,11 +512,11 @@ void Projectile::DoSplashDamage(Zombie* theZombie)
 			unsigned int aDamageFlags = GetDamageFlags(aZombie);
 			if (aZombie == theZombie)
 			{
-				aZombie->TakeDamage(aOriginalDamage, aDamageFlags);
+				aZombie->TakeDamage(mMotionType == ProjectileMotion::MOTION_LOBBED ? aZombie->ModLobbedDamage(aOriginalDamage) : aOriginalDamage, aDamageFlags);
 			}
 			else
 			{
-				aZombie->TakeDamage(aSplashDamage, aDamageFlags);
+				aZombie->TakeDamage(mMotionType == ProjectileMotion::MOTION_LOBBED ? aZombie->ModLobbedDamage(aSplashDamage) : aSplashDamage, aDamageFlags);
 			}
 		}
 	}
@@ -850,7 +852,10 @@ void Projectile::DoImpact(Zombie* theZombie)
 	else if (theZombie)
 	{
 		unsigned int aDamageFlags = GetDamageFlags(theZombie);
-		theZombie->TakeDamage(GetProjectileDef().mDamage, aDamageFlags);
+		int aDamage = GetProjectileDef().mDamage;
+		if (mMotionType == ProjectileMotion::MOTION_LOBBED)
+			aDamage = theZombie->ModLobbedDamage(aDamage); // MY MOD
+		theZombie->TakeDamage(aDamage, aDamageFlags);
 	}
 
 	float aLastPosX = mPosX - mVelX;
@@ -1007,6 +1012,7 @@ void Projectile::Draw(Graphics* g)
 		aImage = IMAGE_PROJECTILESNOWPEA;
 		break;
 	case ProjectileType::PROJECTILE_FIREBALL:
+	case ProjectileType::PROJECTILE_ZOMBIE_FIREPEA:
 		aImage = nullptr;
 		break;
 	case ProjectileType::PROJECTILE_SPIKE:
@@ -1209,6 +1215,21 @@ Rect Projectile::GetProjectileRect()
 	{
 		return Rect(mX, mY, mWidth, mHeight);
 	}
+}
+
+// MY MOD: a zombie's pea passing a zombie's Torchwood burns for double damage
+void Projectile::ModIgniteZombiePea()
+{
+	mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_FIREPEA;
+	AttachmentDie(mAttachmentID); // drops the snow trail
+	mApp->PlayFoley(FoleyType::FOLEY_FIREPEA);
+
+	Reanimation* aFirePeaReanim = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_FIRE_PEA);
+	aFirePeaReanim->OverrideScale(-1.0f, 1.0f);
+	aFirePeaReanim->SetPosition(mPosX + 55.0f, mPosY - 25.0f);
+	aFirePeaReanim->mLoopType = ReanimLoopType::REANIM_LOOP;
+	aFirePeaReanim->mAnimRate = RandRangeFloat(50.0f, 80.0f);
+	AttachReanim(mAttachmentID, aFirePeaReanim, 55.0f, -25.0f);
 }
 
 void Projectile::ConvertToFireball(int theGridX)

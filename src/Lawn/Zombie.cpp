@@ -117,6 +117,9 @@ constinit const ZombieDefinition gZombieDefs[NUM_ZOMBIE_TYPES] = {
 	{ .mZombieType = ZOMBIE_REDEYE_GARGANTUAR, .mReanimationType = REANIM_GARGANTUAR, .mZombieValue = 10, .mStartingLevel = 48, .mFirstAllowedWave = 15, .mPickWeight = 6000, .mZombieName = "REDEYED_GARGANTUAR" },
 	{ .mZombieType = ZOMBIE_SNOWPEA_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 3, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 2000, .mZombieName = "ZOMBIE" },
 	{ .mZombieType = ZOMBIE_ICESHROOM_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 3, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_THREEPEATER_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_FUMESHROOM_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_UMBRELLA_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
 };
 
 static ZombieType gBossZombieList[] = {
@@ -967,6 +970,12 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 	}
 
+	case ZombieType::ZOMBIE_THREEPEATER_HEAD:
+	case ZombieType::ZOMBIE_FUMESHROOM_HEAD:
+	case ZombieType::ZOMBIE_UMBRELLA_HEAD:
+		ModInitNewHead();
+		break;
+
 	case ZombieType::ZOMBIE_ICESHROOM_HEAD:
 	{
 		LoadPlainZombieReanim();
@@ -1354,7 +1363,8 @@ void Zombie::PickRandomSpeed()
 	{
 		mVelX = RandRangeFloat(0.66f, 0.68f);
 	}
-	else if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING || mZombieType == ZombieType::ZOMBIE_SQUASH_HEAD)
+	else if ((mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING && !(mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && ModDifficulty(mApp) < 2)) ||
+		(mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && ModDifficulty(mApp) == 3) || mZombieType == ZombieType::ZOMBIE_SQUASH_HEAD)
 	{
 		mVelX = RandRangeFloat(0.79f, 0.81f);
 	}
@@ -2757,6 +2767,238 @@ void Zombie::ModOnRemoved()
 	}
 }
 
+void Zombie::ModInitNewHead()
+{
+	int aDifficulty = ModDifficulty(mApp);
+	bool aLadder = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && aDifficulty < 3;
+	ReanimationType aHeadType = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD ? ReanimationType::REANIM_THREEPEATER :
+		mZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD ? ReanimationType::REANIM_FUMESHROOM : ReanimationType::REANIM_UMBRELLALEAF;
+	Zombie::PreloadZombieResources(mZombieType);
+
+	if (aLadder)
+	{
+		// the Ladder zombie's body, with its ladder
+		mApp->RemoveReanimation(mBodyReanimID);
+		LoadReanim(ReanimationType::REANIM_LADDER);
+		mShieldType = ShieldType::SHIELDTYPE_LADDER;
+		mShieldHealth = 500;
+		mBodyHealth = 500;
+		mZombieAttackRect = Rect(10, 0, 50, 115);
+		if (IsOnBoard())
+		{
+			mZombiePhase = ZombiePhase::PHASE_LADDER_CARRYING;
+			StartWalkAnim(0);
+		}
+		AttachShield();
+	}
+	else
+	{
+		LoadPlainZombieReanim();
+	}
+
+	ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_head2", RENDER_GROUP_HIDDEN);
+	const char* aTrack = ModHeadTrack();
+	if (aTrack)
+	{
+		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+		ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName(aTrack);
+		aTrackInstance->mImageOverride = IMAGE_BLANK;
+		bool aThree = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD;
+		for (int i = 0; i < (aThree ? 3 : 1); i++)
+		{
+			Reanimation* aHeadReanim = mApp->AddReanimation(0.0f, 0.0f, 0, aHeadType);
+			const char* aAnim = !aThree ? "anim_idle" : i == 0 ? "anim_head_idle1" : i == 1 ? "anim_head_idle2" : "anim_head_idle3";
+			aHeadReanim->PlayReanim(aAnim, ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+			AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
+			float aX = !aThree ? 55.0f : i == 0 ? 75.0f : i == 1 ? 60.0f : 45.0f;
+			float aY = !aThree ? -10.0f : i == 1 ? -28.0f : -5.0f;
+			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, aX, aY, 0.2f, -0.75f, 0.75f);
+			if (i == 0)
+				mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
+		}
+		aBodyReanim->mFrameBasePose = 0;
+	}
+
+	if (mZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD)
+	{
+		mBodyHealth = 720;
+		if (aDifficulty >= 2)
+		{
+			mShieldType = ShieldType::SHIELDTYPE_DOOR;
+			mShieldHealth = aDifficulty == 3 ? 6600 : 1100;
+			mPosX += 60.0f;
+			AttachShield();
+		}
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && aDifficulty == 3)
+	{
+		// a Torchwood held like a screen door
+		mShieldType = ShieldType::SHIELDTYPE_DOOR;
+		mShieldHealth = 1100;
+		AttachShield();
+		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+		ReanimatorTrackInstance* aDoor = aBodyReanim->GetTrackInstanceByName("anim_screendoor");
+		aDoor->mImageOverride = IMAGE_BLANK;
+		Reanimation* aTorch = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_TORCHWOOD);
+		aTorch->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+		AttachEffect* aAttachEffect = AttachReanim(aDoor->mAttachmentID, aTorch, 0.0f, 0.0f);
+		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, -5.0f, 10.0f, 0.0f, 0.9f, 0.9f);
+	}
+	mShieldMaxHealth = mShieldHealth;
+	mPhaseCounter = 150;
+	mVariant = false;
+}
+
+// A Threepeater carrying a ladder is built on the Ladder zombie's body
+ZombieType Zombie::ModBodyType()
+{
+	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && aBodyReanim && aBodyReanim->mReanimationType == ReanimationType::REANIM_LADDER)
+		return ZombieType::ZOMBIE_LADDER;
+	return mZombieType;
+}
+
+bool Zombie::ModHasTorch() const
+{
+	return mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && mShieldType == ShieldType::SHIELDTYPE_DOOR;
+}
+
+// Shooting and other actions for the three newer plant heads
+void Zombie::UpdateModHead()
+{
+	// the Torchwood lights every zombie pea in the lane
+	if (ModHasTorch())
+	{
+		for (Projectile* aProjectile : mBoard->mProjectiles)
+		{
+			if (!aProjectile->mDead && aProjectile->mRow == mRow && (aProjectile->mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA ||
+				aProjectile->mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA))
+				aProjectile->ModIgniteZombiePea();
+		}
+	}
+
+	Reanimation* aHead = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
+	if (!mHasHead || aHead == nullptr)
+		return;
+
+	if (mZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD)
+	{
+		if (aHead->IsAnimPlaying("anim_block") && aHead->mLoopCount > 0)
+			aHead->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 10, 15.0f);
+		return;
+	}
+
+	if (mPhaseCounter > 0 || mMindControlled || mX > 800)
+		return;
+	mPhaseCounter = 150;
+
+	if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD)
+	{
+		mApp->PlayFoley(FoleyType::FOLEY_THROW);
+		for (int aRow = mRow - 1; aRow <= mRow + 1; aRow++)
+		{
+			if (aRow < 0 || aRow >= MAX_GRID_SIZE_Y || mBoard->mPlantRow[aRow] == PlantRowType::PLANTROW_DIRT)
+				continue;
+
+			float aX = mPosX + 20.0f;
+			float aY = mBoard->GetPosYBasedOnRow(aX + 40.0f, aRow) + 25.0f - mAltitude;
+			Projectile* aProjectile = mBoard->AddProjectile(static_cast<int>(aX), static_cast<int>(aY),
+				Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PROJECTILE, aRow, 0), aRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
+			aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
+		}
+		return;
+	}
+
+	// Fume-shroom: hurts every plant up to 4 tiles ahead
+	bool aSprayed = false;
+	for (int aCol = 0; aCol < MAX_GRID_SIZE_X; aCol++)
+	{
+		int aDistance = mX + 40 - mBoard->GridToPixelX(aCol, mRow);
+		if (aDistance < 0 || aDistance > 360)
+			continue;
+
+		Plant* aPlant = mBoard->GetTopPlantAt(aCol, mRow, PlantPriority::TOPPLANT_EATING_ORDER);
+		if (aPlant == nullptr)
+			continue;
+
+		aSprayed = true;
+		aPlant->mPlantHealth -= 20;
+		aPlant->mEatenFlashCountdown = 25;
+		mApp->AddPvzpParticle(aPlant->mX + 40, aPlant->mY + 40, mRenderOrder + 1, ParticleEffect::PARTICLE_PUFF_SPLAT);
+		if (aPlant->mPlantHealth <= 0)
+			aPlant->Die();
+	}
+	if (aSprayed)
+	{
+		mApp->PlayFoley(FoleyType::FOLEY_FUME);
+		aHead->PlayReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, 24.0f);
+	}
+	else if (aHead->IsAnimPlaying("anim_shooting"))
+	{
+		aHead->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 10, 15.0f);
+	}
+}
+
+void Zombie::ModPlaceExtraLadders(int theCol)
+{
+	for (int aRow = mRow - 1; aRow <= mRow + 1; aRow += 2)
+	{
+		if (aRow < 0 || aRow >= MAX_GRID_SIZE_Y || mBoard->GetLadderAt(theCol, aRow))
+			continue;
+
+		for (Plant* aPlant : mBoard->mPlants)
+		{
+			if (!aPlant->mDead && aPlant->mPlantCol == theCol && aPlant->mRow == aRow && (aPlant->mSeedType == SeedType::SEED_WALLNUT ||
+				aPlant->mSeedType == SeedType::SEED_TALLNUT || aPlant->mSeedType == SeedType::SEED_PUMPKINSHELL))
+			{
+				mBoard->AddALadder(theCol, aRow);
+				break;
+			}
+		}
+	}
+}
+
+void Zombie::ModUmbrellaBlock()
+{
+	Reanimation* aHead = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
+	if (aHead && !aHead->IsAnimPlaying("anim_block"))
+		aHead->PlayReanim("anim_block", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 5, 22.0f);
+}
+
+// Lobbed shots do half damage to an Umbrella zombie, and on difficulty 3 to everyone around one
+int Zombie::ModLobbedDamage(int theDamage)
+{
+	int aReach = ModDifficulty(mApp) == 3 ? 1 : 0;
+	for (Zombie* aUmbrella : mBoard->mZombies)
+	{
+		if (aUmbrella->mDead || aUmbrella->mZombieType != ZombieType::ZOMBIE_UMBRELLA_HEAD || !aUmbrella->mHasHead ||
+			aUmbrella->IsDeadOrDying() || aUmbrella->mMindControlled != mMindControlled)
+			continue;
+
+		if (aUmbrella == this || (aReach && std::abs(aUmbrella->mRow - mRow) <= 1 && std::abs(aUmbrella->mPosX - mPosX) <= 120.0f))
+		{
+			aUmbrella->ModUmbrellaBlock();
+			return theDamage / 2;
+		}
+	}
+	return theDamage;
+}
+
+bool Zombie::ModUmbrellaPresent()
+{
+	if (!IsOnBoard() || mMindControlled || ModDifficulty(mApp) < 2)
+		return false;
+
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (!aZombie->mDead && aZombie->mZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD && aZombie->mHasHead &&
+			!aZombie->IsDeadOrDying() && !aZombie->mMindControlled)
+			return true;
+	}
+	return false;
+}
+
 void Zombie::UpdateZombiePeaHead()
 {
 	if (!mHasHead)
@@ -4049,6 +4291,14 @@ void Zombie::DropHead(unsigned int theDamageFlags)
 		}
 	}
 
+	if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD)
+	{
+		Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+		if (aBodyReanim && ModHeadTrack())
+			AttachmentDie(aBodyReanim->GetTrackInstanceByName(ModHeadTrack())->mAttachmentID);
+		return;
+	}
+
 	if (Zombie::IsZombotany(mZombieType) || HasNutHead())
 	{
 		mApp->ReanimationGet(mSpecialHeadReanimID)->ReanimationDie();
@@ -4220,7 +4470,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
 
 void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
 {
-	switch (mZombieType)
+	switch (ModBodyType()) // MY MOD
 	{
 	case ZombieType::ZOMBIE_FOOTBALL:
 		ReanimShowPrefix("Zombie_football_leftarm_lower", RENDER_GROUP_HIDDEN);
@@ -4261,7 +4511,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
 	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
 	if (aBodyReanim)
 	{
-		switch (mZombieType)
+		switch (ModBodyType()) // MY MOD
 		{
 		case ZombieType::ZOMBIE_FOOTBALL:
 			GetTrackPosition("Zombie_football_leftarm_hand", aPosX, aPosY);
@@ -4618,6 +4868,8 @@ void Zombie::UpdateLadder()
 				mZombieHeight = ZombieHeight::HEIGHT_UP_LADDER;
 				mUseLadderCol = aPlant->mPlantCol;
 				DetachShield();
+				if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD)
+					ModPlaceExtraLadders(aPlant->mPlantCol);
 			}
 			else
 			{
@@ -5023,7 +5275,7 @@ void Zombie::UpdateActions()
 	{
 		UpdateZamboni();
 	}
-	if (mZombieType == ZombieType::ZOMBIE_LADDER)
+	if (mZombieType == ZombieType::ZOMBIE_LADDER || mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD) // MY MOD
 	{
 		UpdateLadder();
 	}
@@ -5042,6 +5294,11 @@ void Zombie::UpdateActions()
 	if (mZombieType == ZombieType::ZOMBIE_IMP)
 	{
 		UpdateZombieImp();
+	}
+	if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD || mZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD ||
+		mZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD)
+	{
+		UpdateModHead();
 	}
 	if (mZombieType == ZombieType::ZOMBIE_ICESHROOM_HEAD)
 	{
@@ -8009,6 +8266,7 @@ void Zombie::DieWithLoot()
 		}
 		else if (mBoard->CanAddGraveStoneAt(aCol, mRow))
 		{
+			mBoard->mEnableGraveStones = true; // or the grave never rises into view
 			mBoard->AddAGraveStone(aCol, mRow);
 			// The grave crushes whatever was planted there
 			for (Plant* aPlant : mBoard->mPlants)
@@ -8234,6 +8492,8 @@ void Zombie::ApplyChill(bool theIsIceTrap)
 	{
 		aChillTime = 2000;
 	}
+	if (ModUmbrellaPresent()) // MY MOD
+		aChillTime /= 2;
 	mChilledCounter = std::max(aChillTime, mChilledCounter);
 
 	UpdateAnimSpeed();
@@ -8246,6 +8506,15 @@ void Zombie::DropShield(unsigned int theDamageFlags)
 
 	//ZombieDrawPosition aDrawPos;
 	//GetDrawPos(aDrawPos);
+	if (ModHasTorch()) // MY MOD: the Torchwood just goes out
+	{
+		Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+		if (aBodyReanim)
+			AttachmentDie(aBodyReanim->GetTrackInstanceByName("anim_screendoor")->mAttachmentID);
+		DetachShield();
+		return;
+	}
+
 	if (mShieldType == ShieldType::SHIELDTYPE_DOOR)
 	{
 		DetachShield();
@@ -8332,7 +8601,7 @@ int Zombie::TakeShieldDamage(int theDamage, unsigned int theDamageFlags)
 	}
 
 	int aDamageIndexAfterDamage = GetShieldDamageIndex();
-	if (aDamageIndexAfterDamage != aDamageIndexBeforeDamage)
+	if (aDamageIndexAfterDamage != aDamageIndexBeforeDamage && !ModHasTorch()) // MY MOD: no cracked door art
 	{
 		Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
 		if (mShieldType == ShieldType::SHIELDTYPE_DOOR && aDamageIndexAfterDamage == 1)
@@ -9027,7 +9296,10 @@ bool Zombie::IsZombotany(ZombieType theZombieType)
 		theZombieType == ZombieType::ZOMBIE_TALLNUT_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_JALAPENO_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_GATLING_HEAD ||
-		theZombieType == ZombieType::ZOMBIE_SQUASH_HEAD;
+		theZombieType == ZombieType::ZOMBIE_SQUASH_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD;
 }
 
 bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
@@ -9045,6 +9317,8 @@ bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
 		theZombieType == ZombieType::ZOMBIE_WALLNUT_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_JALAPENO_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_GATLING_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD ||
+		theZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_TALLNUT_HEAD;
 }
 
@@ -9170,6 +9444,8 @@ void Zombie::HitIceTrap()
 	{
 		mIceTrapCounter = RandRangeInt(400, 600);
 	}
+	if (ModUmbrellaPresent()) // MY MOD
+		mIceTrapCounter /= 2;
 
 	StopZombieSound();
 	if (mZombieType == ZombieType::ZOMBIE_BALLOON)
@@ -9949,7 +10225,7 @@ void Zombie::UpdateDeath()
 	if (!mInPool)
 	{
 		float aFallTime;
-		switch (mZombieType)
+		switch (ModBodyType()) // MY MOD
 		{
 		case ZombieType::ZOMBIE_SNORKEL:
 		case ZombieType::ZOMBIE_ZAMBONI:
@@ -9970,6 +10246,9 @@ void Zombie::UpdateDeath()
 		case ZombieType::ZOMBIE_SNOWPEA_HEAD:
 		case ZombieType::ZOMBIE_ICESHROOM_HEAD:
 		case ZombieType::ZOMBIE_WALLNUT_HEAD:
+		case ZombieType::ZOMBIE_THREEPEATER_HEAD:
+		case ZombieType::ZOMBIE_FUMESHROOM_HEAD:
+		case ZombieType::ZOMBIE_UMBRELLA_HEAD:
 		case ZombieType::ZOMBIE_TALLNUT_HEAD:
 		case ZombieType::ZOMBIE_JALAPENO_HEAD:
 		case ZombieType::ZOMBIE_GATLING_HEAD:

@@ -98,6 +98,7 @@ public:
 	void                    UpdateNormalMotion();
 	Plant*                  FindCollisionTargetPlant();
 	void                    ConvertToFireball(int theGridX);
+	void							ModIgniteZombiePea();
 	void                    ConvertToPea(int theGridX);
 	bool                    IsSplashDamage(Zombie* theZombie/* = nullptr*/);
 	void                    PlayImpactSound(Zombie* theZombie);

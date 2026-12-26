@@ -281,6 +281,14 @@ public:
 	void                            ModOnRemoved();
 	void                            ModBuffBobsled();
 	void                            ModAddSnowPeaHead();
+	void                            ModInitNewHead();
+	void                            UpdateModHead();
+	void                            ModPlaceExtraLadders(int theCol);
+	bool                            ModHasTorch() const;
+	ZombieType                      ModBodyType();
+	int                             ModLobbedDamage(int theDamage);
+	bool                            ModUmbrellaPresent();
+	void                            ModUmbrellaBlock();
 	bool                            mModNoRevive = false; // set while the board is being cleared
 	bool                            HasNutHead() const { return mZombieType == ZombieType::ZOMBIE_DOOR; }
 	void                            ModConvertToHelmet();

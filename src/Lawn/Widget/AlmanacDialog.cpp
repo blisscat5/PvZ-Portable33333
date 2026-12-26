@@ -45,7 +45,7 @@ static const ZombieType gPage2Zombies[NUM_ALMANAC_ZOMBIES_PAGE_2] = {
 	ZOMBIE_PEA_HEAD, ZOMBIE_WALLNUT_HEAD, ZOMBIE_JALAPENO_HEAD, ZOMBIE_GATLING_HEAD,
 	ZOMBIE_SQUASH_HEAD, ZOMBIE_TALLNUT_HEAD, ZOMBIE_REDEYE_GARGANTUAR, ZOMBIE_CACHED_HELMET,
 	ZOMBIE_SNOWPEA_HEAD, ZOMBIE_ICESHROOM_HEAD, ZOMBIE_CACHED_WATER_GARG,
-	ZOMBIE_CACHED_WATER_REDEYE
+	ZOMBIE_CACHED_WATER_REDEYE, ZOMBIE_THREEPEATER_HEAD, ZOMBIE_FUMESHROOM_HEAD, ZOMBIE_UMBRELLA_HEAD
 };
 
 static bool IsPage2Zombie(ZombieType theZombieType)
@@ -68,6 +68,9 @@ static void GetPage2Text(ZombieType theZombieType, const char*& theName, const c
 	case ZOMBIE_ICESHROOM_HEAD:    theName = "Ice-shroom Zombie";  theText = "Goes off after a while, freezing and then chilling every plant."; break;
 	case ZOMBIE_CACHED_WATER_GARG: theName = "Water Gargantuar";   theText = "A Gargantuar in a ducky tube. He throws an Imp into the water."; break;
 	case ZOMBIE_CACHED_WATER_REDEYE: theName = "Water Red-eye";    theText = "A Red-eye Gargantuar in a ducky tube."; break;
+	case ZOMBIE_THREEPEATER_HEAD:  theName = "Threepeater Zombie"; theText = "Shoots three lanes.\n1: places up to 3 ladders\n2: ladder speed\n3: Torchwood shield lights zombie peas"; break;
+	case ZOMBIE_FUMESHROOM_HEAD:   theName = "Fume-shroom Zombie"; theText = "Sprays fumes through plants.\n2: screen door\n3: door 6x as tough"; break;
+	case ZOMBIE_UMBRELLA_HEAD:     theName = "Umbrella Zombie";    theText = "Halves lobbed damage.\n2: halves chill and freeze time\n3: shields zombies around it"; break;
 	default:                       theName = "Helmet Zombie";      theText = "A basic zombie protected by a football helmet."; break;
 	}
 }
@@ -648,8 +651,12 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 	if (aDescribed && mZombie)
 	{
 		// health + T1 armor (hats, balloon) + T2 armor (held shields), read from the zombie on display
-		std::string aStat = "Health:{STAT} " + std::to_string(mZombie->mBodyHealth) + " + " +
-			std::to_string(mZombie->mHelmHealth + mZombie->mFlyingHealth) + " + " + std::to_string(mZombie->mShieldHealth);
+		std::string aStat = "Health:{STAT} " + std::to_string(mZombie->mBodyHealth);
+		int aArmor1 = mZombie->mHelmHealth + mZombie->mFlyingHealth;
+		if (aArmor1 > 0)
+			aStat += "{KEYWORD} + {ARMOR1}" + std::to_string(aArmor1);
+		if (mZombie->mShieldHealth > 0)
+			aStat += "{KEYWORD} + {ARMOR2}" + std::to_string(mZombie->mShieldHealth);
 		size_t aStart = aDescription.find("Toughness");
 		if (aStart == std::string::npos)
 		{

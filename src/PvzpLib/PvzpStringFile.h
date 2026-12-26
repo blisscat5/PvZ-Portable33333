@@ -51,7 +51,7 @@ extern int gPvzpStringFormatCount;
 extern PvzpStringListFormat* gPvzpStringFormats;
 
 extern const int gLawnStringFormatCount;
-extern PvzpStringListFormat gLawnStringFormats[12];
+extern PvzpStringListFormat gLawnStringFormats[14];
 
 void                PvzpStringListSetColors(PvzpStringListFormat* theFormats, int theCount);
 void                PvzpWriteStringSetFormat(const char* theFormat, PvzpStringListFormat& theCurrentFormat);
