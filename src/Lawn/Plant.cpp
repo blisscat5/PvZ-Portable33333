@@ -2727,6 +2727,11 @@ void Plant::UpdateReanimColor()
 		aBodyReanim->mEnableExtraOverlayDraw = false;
 	}
 
+	// MY MOD: blue while frozen or chilled. This has to come before the colour is passed on,
+	// so heads and blinks turn blue too
+	if (mModFrozenCounter > 0 || mModChilledCounter > 0)
+		aBodyReanim->mColorOverride = Color(55, 75, 200, aBodyReanim->mColorOverride.mAlpha);
+
 	aBodyReanim->PropogateColorToAttachments();
 }
 
@@ -2751,10 +2756,6 @@ void Plant::UpdateReanim()
 		return;
 
 	UpdateReanimColor();
-
-	// MY MOD: blue while frozen or chilled (attached heads take the body's colour)
-	if (mModFrozenCounter > 0 || mModChilledCounter > 0)
-		aBodyReanim->mColorOverride = Color(55, 75, 200, aBodyReanim->mColorOverride.mAlpha);
 
 	float aOffsetX = mShakeOffsetX;
 	float aOffsetY = PlantDrawHeightOffset(mBoard, this, mSeedType, mPlantCol, mRow);

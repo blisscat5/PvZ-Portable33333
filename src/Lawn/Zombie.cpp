@@ -5893,6 +5893,10 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		return;
 	}
 
+	// MY MOD: the Gargantuar's telephone pole stays on top of the water instead of being cut off
+	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+		ReanimIgnoreClipRect("Zombie_gargantuar_telephonepole", IsWaterThrower());
+
 	if (theDrawPos.mClipHeight > CLIP_HEIGHT_LIMIT)
 	{
 		float aDrawHeight = 120.0f - theDrawPos.mClipHeight + 71.0f;
@@ -6081,7 +6085,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		SexyTransform2D aMatrix;
 		aTube.GetTrackMatrix(aTube.FindTrackIndex("Zombie_duckytube"), aMatrix);
 		// keep the tube around his waist, moving with his body on land and in water
-		aTube.SetPosition(aBodyMatrix.m02 - aMatrix.m02, aBodyMatrix.m12 + 40.0f - aMatrix.m12);
+		aTube.SetPosition(aBodyMatrix.m02 - aMatrix.m02, aBodyMatrix.m12 + 72.0f - aMatrix.m12);
 		aTube.mColorOverride = aColorOverride;
 		aTube.DrawRenderGroup(g, RENDER_GROUP_NORMAL);
 	}
