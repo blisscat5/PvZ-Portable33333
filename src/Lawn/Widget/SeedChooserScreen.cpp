@@ -33,6 +33,7 @@
 #include "../../Lawn/Plant.h"
 #include "../ToolTipWidget.h"
 #include "SeedChooserScreen.h"
+#include "../ModDoomCob.h"
 #include "../../GameConstants.h"
 #include "../System/PlayerInfo.h"
 #include "misc/Debug.h"
@@ -291,8 +292,9 @@ void SeedChooserScreen::GetSeedPositionInChooser(int theIndex, int& x, int& y)
 	}
 	else
 	{
-		int aRow = theIndex / 8;
-		int aCol = theIndex % 8;
+		int aRank = ModSeedRank(theIndex); // MY MOD
+		int aRow = aRank / 8;
+		int aCol = aRank % 8;
 
 		x = aCol * 53 + 22;
 		if (Has7Rows())
@@ -317,13 +319,13 @@ SeedChooserScreen::~SeedChooserScreen() = default;
 unsigned int SeedChooserScreen::SeedNotRecommendedToPick(SeedType theSeedType)
 {
 	uint32_t aRecFlags = mBoard->SeedNotRecommendedForLevel(theSeedType);
-	if (TestBit(aRecFlags, NOT_RECOMMENDED_NOCTURNAL) && PickedPlantType(SEED_INSTANT_COFFEE))
-		SetBit(aRecFlags, NOT_RECOMMENDED_NOCTURNAL, false);
 	return aRecFlags;
 }
 
 bool SeedChooserScreen::SeedNotAllowedToPick(SeedType theSeedType)
 {
+	if (theSeedType == SEED_DOOMCOB && !mApp->IsSurvivalMode()) // MY MOD
+		return true;
 	return mApp->mGameMode == GAMEMODE_CHALLENGE_LAST_STAND && (theSeedType == SEED_SUNFLOWER || theSeedType == SEED_SUNSHROOM ||
 		theSeedType == SEED_TWINSUNFLOWER || theSeedType == SEED_SEASHROOM || theSeedType == SEED_PUFFSHROOM);
 }

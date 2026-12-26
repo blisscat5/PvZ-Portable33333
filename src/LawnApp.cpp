@@ -25,6 +25,7 @@
 #include <format>
 #include <SDL3/SDL.h>
 #include "LawnApp.h"
+#include "Lawn/ModDoomCob.h"
 #include "FileSystem.h"
 #include "Resources.h"
 #include "Lawn/LawnCommon.h"
@@ -2267,7 +2268,7 @@ SeedType LawnApp::GetAwardSeedForLevel(int theLevel)
 		aSeedsHasGot = 40;
 	}
 
-	return (SeedType)aSeedsHasGot;
+	return ModSeedAtRank(aSeedsHasGot); // MY MOD
 }
 
 int LawnApp::GetSeedsAvailable()
@@ -2278,8 +2279,8 @@ int LawnApp::GetSeedsAvailable()
 		return 49;
 	}
 
-	SeedType aSeedTypeMax = GetAwardSeedForLevel(aLevel);
-	return std::min(NUM_SEEDS_IN_CHOOSER, aSeedTypeMax);
+	int aSeedTypeMax = ModSeedRank(GetAwardSeedForLevel(aLevel)); // MY MOD
+	return std::min(static_cast<int>(NUM_SEEDS_IN_CHOOSER), aSeedTypeMax);
 }
 
 bool LawnApp::HasSeedType(SeedType theSeedType)
@@ -2313,7 +2314,7 @@ bool LawnApp::HasSeedType(SeedType theSeedType)
 	case SeedType::SEED_IMITATER:
 		return mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_PLANT_IMITATER] > 0;
 	default:
-		return theSeedType < GetSeedsAvailable();
+		return ModSeedRank(theSeedType) < GetSeedsAvailable(); // MY MOD
 	}
 }
 

@@ -338,12 +338,6 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		aOffsetY = 22.0f;
 		break;
 
-	case SeedType::SEED_INSTANT_COFFEE:
-		aScale = 0.55f;
-		aOffsetX = 0;
-		aOffsetY = 9.0f;
-		break;
-
 	case SeedType::SEED_COBCANNON:
 		aScale = 0.26f;
 		aOffsetX = 6.0f;

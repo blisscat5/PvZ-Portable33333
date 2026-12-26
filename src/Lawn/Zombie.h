@@ -269,7 +269,9 @@ public:
 	// MY MOD: screen door and football zombie gimmicks
 	bool                            ResistInstaKill();
 	// MY MOD: instant kills only deal 1800 damage to anything tougher than that
-	bool                            ModSurvivesInstaKill() const { return mBodyHealth + mHelmHealth + mShieldHealth + mFlyingHealth > 1800; }
+	bool                            ModSurvivesInstaKill() const { return !mModNova && mBodyHealth + mHelmHealth + mShieldHealth + mFlyingHealth > 1800; }
+	void                            ModNovaHit(); // the Doom Cob
+	bool                            mModNova = false;
 	const char*                     ModHeadTrack();
 	Zombie*                         ModFindBackup(Zombie* theLeader, int theSlot);
 	void                            ModOnRemoved();

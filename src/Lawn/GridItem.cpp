@@ -21,6 +21,7 @@
 
 #include "Board.h"
 #include "GridItem.h"
+#include "ModDoomCob.h"
 #include "Challenge.h"
 #include "ZenGarden.h"
 #include "../LawnApp.h"
@@ -110,6 +111,7 @@ void GridItem::DrawGridItem(Graphics* g)
 	case GridItemType::GRIDITEM_SQUIRREL:                                                           break;
 	case GridItemType::GRIDITEM_STINKY:             DrawStinky(g);                                  break;
 	case GridItemType::GRIDITEM_IZOMBIE_BRAIN:      DrawIZombieBrain(g);                            break;
+	case GridItemType::GRIDITEM_DOOMCOB:            ModDrawDoomCobItem(g, this);                    break; // MY MOD
 	default:                                        PVZP_ASSERT(false);                                   break;
 	}
 
@@ -586,6 +588,10 @@ void GridItem::Update()
 	if (mGridItemType == GridItemType::GRIDITEM_IZOMBIE_BRAIN)
 	{
 		UpdateBrain();
+	}
+	if (mGridItemType == GridItemType::GRIDITEM_DOOMCOB) // MY MOD
+	{
+		ModUpdateDoomCob(this);
 	}
 }
 

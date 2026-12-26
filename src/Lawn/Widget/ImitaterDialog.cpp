@@ -25,6 +25,7 @@
 #include "../SeedPacket.h"
 #include "../../LawnApp.h"
 #include "ImitaterDialog.h"
+#include "../ModDoomCob.h"
 #include "SeedChooserScreen.h"
 #include "../ToolTipWidget.h"
 #include "../../GameConstants.h"
@@ -69,7 +70,7 @@ SeedType ImitaterDialog::SeedHitTest(int x, int y)
 void ImitaterDialog::UpdateCursor()
 {
 	SeedType aSeedType = SeedHitTest(mApp->mWidgetManager->mLastMouseX - mX, mApp->mWidgetManager->mLastMouseY - mY);
-	if (aSeedType != SeedType::SEED_NONE && !mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType))
+	if (aSeedType != SeedType::SEED_NONE && !(aSeedType == SEED_DOOMCOB || mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType)))
 	{
 		mApp->SetCursor(CURSOR_HAND);
 	}
@@ -102,7 +103,7 @@ void ImitaterDialog::Draw(Graphics* g)
 		{
 			int aSeedX, aSeedY;
 			GetSeedPosition(aSeedType, aSeedX, aSeedY);
-			bool aGrayed = mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType) || mApp->mSeedChooserScreen->SeedNotRecommendedToPick(aSeedType);
+			bool aGrayed = (aSeedType == SEED_DOOMCOB || mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType)) || mApp->mSeedChooserScreen->SeedNotRecommendedToPick(aSeedType);
 			DrawSeedPacket(g, aSeedX, aSeedY, SeedType::SEED_IMITATER, aSeedType, 0, aGrayed ? 115 : 255, true, false);
 		}
 	}
@@ -126,7 +127,7 @@ void ImitaterDialog::ShowToolTip()
 	{
 		RemoveToolTip();
 		uint32_t aRecFlags = mApp->mSeedChooserScreen->SeedNotRecommendedToPick(aSeedType);
-		if (mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType))
+		if ((aSeedType == SEED_DOOMCOB || mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType)))
 		{
 			mToolTip->SetWarningText("[NOT_ALLOWED_ON_THIS_LEVEL]");
 		}
@@ -169,7 +170,7 @@ void ImitaterDialog::MouseDown(int x, int y, int theClickCount)
 	if (aSeedType != SeedType::SEED_NONE)
 	{
 		SeedChooserScreen* aSeedChooser = mApp->mSeedChooserScreen.get();
-		if (!aSeedChooser->SeedNotAllowedToPick(aSeedType))
+		if (!(aSeedType == SEED_DOOMCOB || aSeedChooser->SeedNotAllowedToPick(aSeedType)))
 		{
 			ChosenSeed& aImitater = aSeedChooser->mChosenSeeds[SeedType::SEED_IMITATER];
 			aImitater.mSeedState = ChosenSeedState::SEED_IN_CHOOSER;

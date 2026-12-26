@@ -2554,7 +2554,7 @@ void Zombie::ModAddSnowPeaHead()
 	mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
 	AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
 	aBodyReanim->mFrameBasePose = 0;
-	PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 65.0f, -5.0f, 0.2f, -1.0f, 1.0f);
+	PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 58.0f, 3.0f, 0.2f, -1.0f, 1.0f); // sits lower on the bobsledder
 	mPhaseCounter = 150;
 }
 
@@ -9314,7 +9314,7 @@ void Zombie::ApplyBurn()
 
 	if (ModSurvivesInstaKill() || mZombieType == ZombieType::ZOMBIE_BOSS) // MY MOD
 	{
-		TakeDamage(1800, 18U);
+		TakeDamage(1800, 0U); // shield, then helmet, then body
 		return;
 	}
 
@@ -9485,10 +9485,26 @@ void Zombie::AttachShield()
 	aBodyReanim->AssignRenderGroupToTrack(aTrackName, RENDER_GROUP_SHIELD);
 }
 
+// MY MOD: the Doom Cob does 10800 damage, which nothing is immune to
+void Zombie::ModNovaHit()
+{
+	if (IsDeadOrDying())
+		return;
+
+	if (mZombieType == ZombieType::ZOMBIE_BOSS || mBodyHealth + mHelmHealth + mShieldHealth + mFlyingHealth > 10800)
+	{
+		TakeDamage(10800, 0U);
+		return;
+	}
+
+	mModNova = true;
+	ApplyBurn();
+}
+
 // MY MOD: an instakill only knocks the screen door off a screen door zombie
 bool Zombie::ResistInstaKill()
 {
-	if (mZombieType != ZombieType::ZOMBIE_DOOR)
+	if (mZombieType != ZombieType::ZOMBIE_DOOR || mModNova)
 		return false;
 
 	if (mShieldType == ShieldType::SHIELDTYPE_DOOR)

@@ -21,6 +21,7 @@
 
 #include "Coin.h"
 #include "Plant.h"
+#include "ModDoomCob.h"
 #include "Board.h"
 #include "Zombie.h"
 #include "Cutscene.h"
@@ -82,7 +83,7 @@ constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_CABBAGEPULT,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_CABBAGEPULT,   .mPacketIndex = 13, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 300,  .mPlantName = "CABBAGE_PULT" },
 	{ .mSeedType = SeedType::SEED_FLOWERPOT,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_FLOWER_POT,    .mPacketIndex = 33, .mSeedCost = 25,  .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "FLOWER_POT" },
 	{ .mSeedType = SeedType::SEED_KERNELPULT,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_KERNELPULT,    .mPacketIndex = 13, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 300,  .mPlantName = "KERNEL_PULT" },
-	{ .mSeedType = SeedType::SEED_INSTANT_COFFEE,    .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_COFFEEBEAN,    .mPacketIndex = 33, .mSeedCost = 75,  .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "COFFEE_BEAN" },
+	{ .mSeedType = SeedType::SEED_INSTANT_COFFEE,    .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_COFFEEBEAN,    .mPacketIndex = 33, .mSeedCost = 25,  .mRefreshTime = 60000,  .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "DOOM_COB" },
 	{ .mSeedType = SeedType::SEED_GARLIC,            .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_GARLIC,        .mPacketIndex = 8,  .mSeedCost = 50,  .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "GARLIC" },
 	{ .mSeedType = SeedType::SEED_UMBRELLA,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_UMBRELLALEAF,  .mPacketIndex = 23, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "UMBRELLA_LEAF" },
 	{ .mSeedType = SeedType::SEED_MARIGOLD,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_MARIGOLD,      .mPacketIndex = 24, .mSeedCost = 50,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 2500, .mPlantName = "MARIGOLD" },
@@ -186,8 +187,7 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 		mBlinkCountdown = 400 + Sexy::Rand(400);
 	}
 
-	if (IsNocturnal(mSeedType) && mBoard && !mBoard->StageIsNight())
-		SetSleeping(true);
+	// MY MOD: mushrooms are always awake (they cost more by day instead)
 
 	if (mLaunchRate > 0)
 	{
@@ -1205,6 +1205,15 @@ void Plant::UpdateTanglekelp()
 		if (aZombie)
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_FLOOP);
+			// MY MOD: too tough to drag under, so it takes 1800 damage instead
+			if (aZombie->ModSurvivesInstaKill())
+			{
+				aZombie->PoolSplash(false);
+				aZombie->TakeDamage(1800, 0U);
+				mTargetZombieID = ZombieID::ZOMBIEID_NULL;
+				Die();
+				return;
+			}
 			mState = PlantState::STATE_TANGLEKELP_GRABBING;
 			mStateCountdown = 100;
 			aZombie->PoolSplash(false);
@@ -1419,7 +1428,7 @@ void Plant::DoSquashDamage()
 			if (GetRectOverlap(aAttackRect, aZombieRect) > (aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? -20 : 0))
 			{
 				if (!aZombie->ResistInstaKill()) // MY MOD
-					aZombie->TakeDamage(1800, 18U);
+					aZombie->TakeDamage(1800, aZombie->ModSurvivesInstaKill() ? 0U : 18U); // MY MOD
 			}
 		}
 	}
@@ -1806,6 +1815,12 @@ void Plant::UpdateChomper()
 			}
 			else if (aZombie->ResistInstaKill()) // MY MOD
 			{
+				mState = PlantState::STATE_CHOMPER_BITING_MISSED;
+			}
+			else if (aZombie->ModSurvivesInstaKill()) // MY MOD
+			{
+				mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
+				aZombie->TakeDamage(1800, 0U);
 				mState = PlantState::STATE_CHOMPER_BITING_MISSED;
 			}
 			else
@@ -4023,6 +4038,12 @@ void Plant::DrawShadow(Sexy::Graphics* g, float theOffsetX, float theOffsetY)
 
 void Plant::Draw(Graphics* g)
 {
+	if (mSeedType == SEED_DOOMCOB) // MY MOD: only ever seen in the almanac
+	{
+		ModDrawDoomCob(g, 0.0f, 0.0f, g->mScaleX, g->mScaleY);
+		return;
+	}
+
 	float aOffsetX = 0.0f;
 	float aOffsetY = PlantDrawHeightOffset(mBoard, this, mSeedType, mPlantCol, mRow);
 	if (Plant::IsFlying(mSeedType) && mSquished)
@@ -4223,6 +4244,12 @@ void Plant::DrawSeedType(Graphics* g, SeedType theSeedType, SeedType theImitater
 	{
 		aOffsetX += aSeedG.mScaleX * 80.0f;
 		aSeedG.mScaleX *= -1.0f;
+	}
+
+	if (aSeedType == SEED_DOOMCOB) // MY MOD
+	{
+		ModDrawDoomCob(&aSeedG, thePosX + aOffsetX, thePosY + aOffsetY, aSeedG.mScaleX, aSeedG.mScaleY);
+		return;
 	}
 
 	if (Challenge::IsZombieSeedType(aSeedType))
@@ -5112,22 +5139,21 @@ int Plant::GetCost(SeedType theSeedType, SeedType theImitaterType)
 	case SeedType::SEED_ZOMBIE_IMP:                 return 50;
 	default:
 	{
-		if (theSeedType == SeedType::SEED_IMITATER && theImitaterType != SeedType::SEED_NONE)
-		{
-			const PlantDefinition& aPlantDef = GetPlantDefinition(theImitaterType);
-			return aPlantDef.mSeedCost;
-		}
-		else
-		{
-			const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
-			return aPlantDef.mSeedCost;
-		}
+		SeedType aType = theSeedType == SeedType::SEED_IMITATER && theImitaterType != SeedType::SEED_NONE ? theImitaterType : theSeedType;
+		int aCost = GetPlantDefinition(aType).mSeedCost;
+		// MY MOD: mushrooms come awake, so they cost 75 more by day
+		if (IsNocturnal(aType) && gLawnApp->mBoard && !gLawnApp->mBoard->StageIsNight())
+			aCost += 75;
+		return aCost;
 	}
 	}
 }
 
 std::string Plant::GetNameString(SeedType theSeedType, SeedType theImitaterType)
 {
+	if (theSeedType == SEED_DOOMCOB) // MY MOD
+		return "Doom Cob";
+
 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
 	std::string aName = std::format("[{}]", aPlantDef.mPlantName);
 	std::string aTranslatedName(PvzpStringTranslate(aName));
@@ -5145,6 +5171,9 @@ std::string Plant::GetNameString(SeedType theSeedType, SeedType theImitaterType)
 
 std::string Plant::GetToolTip(SeedType theSeedType)
 {
+	if (theSeedType == SEED_DOOMCOB) // MY MOD
+		return "Rains down and hits the whole lawn. Survival only.";
+
 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
 	std::string aToolTip = std::format("[{}_TOOLTIP]", aPlantDef.mPlantName);
 	return std::string(PvzpStringTranslate(aToolTip));
@@ -5210,7 +5239,7 @@ bool Plant::IsAquatic(SeedType theSeedType)
 
 bool Plant::IsFlying(SeedType theSeedtype)
 {
-	return theSeedtype == SeedType::SEED_INSTANT_COFFEE;
+	return false; // MY MOD: the only flying plant was the Coffee Bean
 }
 
 bool Plant::IsUpgrade(SeedType theSeedtype)

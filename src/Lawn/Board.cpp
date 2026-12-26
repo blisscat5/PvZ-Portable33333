@@ -27,6 +27,7 @@
 #include <iterator>
 #include "Board.h"
 #include "ModMenu.h" // MY MOD
+#include "ModDoomCob.h"
 #include "Sandbox.h" // MY MOD
 #include "ZenGarden.h"
 #include "Coin.h"
@@ -2756,6 +2757,10 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 	{
 		return PlantingReason::PLANTING_NOT_HERE;
 	}
+	if (theSeedType == SEED_DOOMCOB) // MY MOD: it can be called down on any tile
+	{
+		return PlantingReason::PLANTING_OK;
+	}
 
 	PlantingReason aReason = mChallenge->CanPlantAt(theGridX, theGridY, theSeedType);
 	if (aReason != PlantingReason::PLANTING_OK || Challenge::IsZombieSeedType(theSeedType))
@@ -3845,6 +3850,16 @@ void Board::MouseDownWithPlant(int x, int y, int theClickCount)
 		{
 			return;
 		}
+	}
+
+	// MY MOD: the Doom Cob is never planted, it rains down
+	if (aPlantingSeedType == SEED_DOOMCOB)
+	{
+		ModStartDoomCob(this, aGridX, aGridY);
+		if (mCursorObject->mCursorType == CursorType::CURSOR_TYPE_PLANT_FROM_BANK)
+			mSeedBank->mSeedPackets[mCursorObject->mSeedBankIndex].WasPlanted();
+		ClearCursor();
+		return;
 	}
 
 	// upgrades and wall-nut first aid replace the original plant
@@ -8295,10 +8310,6 @@ void Board::KeyChar(char theChar)
 						else if (y == 2 || y == 3)
 						{
 							AddPlant(x, y, SeedType::SEED_GLOOMSHROOM, SeedType::SEED_NONE);
-							if (CanPlantAt(x, y, SeedType::SEED_INSTANT_COFFEE) == PlantingReason::PLANTING_OK)
-							{
-								AddPlant(x, y, SeedType::SEED_INSTANT_COFFEE, SeedType::SEED_NONE);
-							}
 						}
 					}
 				}
@@ -9139,14 +9150,6 @@ void Board::KillAllPlantsInRadius(int theX, int theY, int theRadius)
 unsigned int Board::SeedNotRecommendedForLevel(SeedType theSeedType)
 {
 	unsigned int aNotRec = 0;
-	if (Plant::IsNocturnal(theSeedType) && !StageIsNight())
-	{
-		SetBit(aNotRec, NotRecommend::NOT_RECOMMENDED_NOCTURNAL, true);
-	}
-	if (theSeedType == SeedType::SEED_INSTANT_COFFEE && StageIsNight())
-	{
-		SetBit(aNotRec, NotRecommend::NOT_RECOMMENDED_AT_NIGHT, true);
-	}
 	if (theSeedType == SeedType::SEED_GRAVEBUSTER && !StageHasGraveStones())
 	{
 		SetBit(aNotRec, NotRecommend::NOT_RECOMMENDED_NEEDS_GRAVES, true);
@@ -9490,7 +9493,7 @@ int Board::KillAllZombiesInRadius(int theRow, int theX, int theY, int theRadius,
 				}
 				else
 				{
-					aZombie->TakeDamage(1800, 18U);
+					aZombie->TakeDamage(1800, aZombie->ModSurvivesInstaKill() ? 0U : 18U); // MY MOD
 				}
 
 				aKilledZombies++;

@@ -1,6 +1,7 @@
 // MY MOD: the Custom I, Zombie sandbox. PLANTS and ZOMBIES open a picker, then click the lawn
 // to place as many as you like. Right click puts the held one away.
 #include "Sandbox.h"
+#include "ModDoomCob.h"
 
 #include <algorithm>
 #include <string>
@@ -31,13 +32,11 @@ namespace
 	Picker gPicker = Picker::CLOSED;
 	SeedType gSeed = SeedType::SEED_PEASHOOTER;
 	ZombieType gZombie = ZombieType::ZOMBIE_NORMAL;
-	bool gShroomsAwake = true;
 
 	const Rect kPlantsButton(5, 4, 110, 36);
 	const Rect kZombiesButton(118, 4, 120, 36);
 	const Rect kRemoveButton(241, 4, 110, 36);
 	const Rect kClearButton(354, 4, 100, 36);
-	const Rect kShroomButton(457, 4, 200, 36);
 	const Rect kWindow(70, 45, 660, 550);
 
 	const int kPlantColumns = 8, kZombieColumns = 8;
@@ -132,6 +131,12 @@ namespace
 		if (aCol < 0 || aRow < 0)
 			return;
 
+		if (gSeed == SEED_DOOMCOB) // it rains down instead of being placed
+		{
+			ModStartDoomCob(theBoard, aCol, aRow);
+			return;
+		}
+
 		int aWidth = gSeed == SeedType::SEED_COBCANNON ? 2 : 1;
 		aCol = std::min(aCol, MAX_GRID_SIZE_X - aWidth);
 		Plant::PreloadPlantResources(gSeed);
@@ -148,9 +153,7 @@ namespace
 				theBoard->AddPlant(aCol + i, aRow, SeedType::SEED_LILYPAD);
 		}
 
-		Plant* aPlant = theBoard->AddPlant(aCol, aRow, gSeed);
-		if (aPlant && gShroomsAwake && aPlant->mIsAsleep)
-			aPlant->SetSleeping(false);
+		theBoard->AddPlant(aCol, aRow, gSeed);
 	}
 
 	void PlaceZombie(Board* theBoard, int x, int y)
@@ -281,7 +284,6 @@ void SandboxDraw(Board* theBoard, Graphics* g)
 	ModDrawButton(g, kZombiesButton, "ZOMBIES", gPicker == Picker::ZOMBIES || gHeld == Held::ZOMBIE);
 	ModDrawButton(g, kRemoveButton, "REMOVE", gHeld == Held::REMOVE);
 	ModDrawButton(g, kClearButton, "CLEAR", false);
-	ModDrawButton(g, kShroomButton, gShroomsAwake ? "SHROOMS AWAKE" : "SHROOMS ASLEEP", false);
 
 	if (gPicker == Picker::CLOSED)
 		return;
@@ -348,11 +350,6 @@ bool SandboxMouseDown(Board* theBoard, int x, int y, int theClickCount)
 	{
 		SandboxReset();
 		ClearAll(theBoard);
-		return true;
-	}
-	if (kShroomButton.Contains(x, y))
-	{
-		gShroomsAwake = !gShroomsAwake;
 		return true;
 	}
 

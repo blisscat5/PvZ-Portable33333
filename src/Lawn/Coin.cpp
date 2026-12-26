@@ -278,7 +278,6 @@ void Coin::CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion t
 			SeedType aSeedList[] = {
 				SeedType::SEED_CABBAGEPULT,
 				SeedType::SEED_KERNELPULT,
-				SeedType::SEED_INSTANT_COFFEE,
 				SeedType::SEED_GARLIC,
 				SeedType::SEED_UMBRELLA,
 				SeedType::SEED_MELONPULT
