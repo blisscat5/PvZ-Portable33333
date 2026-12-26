@@ -27,6 +27,7 @@
 #include <iterator>
 #include "Board.h"
 #include "ModMenu.h" // MY MOD
+#include "Sandbox.h" // MY MOD
 #include "ZenGarden.h"
 #include "Coin.h"
 #include "Plant.h"
@@ -264,6 +265,7 @@ void BoardInitForPlayer()
 void Board::DisposeBoard()
 {
 	ModMenuBoardClosed(mApp); // MY MOD
+	SandboxReset(); // MY MOD
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN)
 		mApp->mZenGarden->LeaveGarden();
 	if (mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM)
@@ -620,7 +622,8 @@ void Board::PickZombieWaves()
 		GameMode aGameMode = mApp->mGameMode;
 		if (mApp->IsSurvivalMode() || aGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND)
 			mNumWaves = GetNumWavesPerSurvivalStage();
-		else if (aGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || aGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM || mApp->IsSquirrelLevel())
+		else if (aGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || aGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM || mApp->IsSquirrelLevel() ||
+				 aGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX)
 			mNumWaves = 0;
 		else if (aGameMode == GameMode::GAMEMODE_CHALLENGE_WHACK_A_ZOMBIE)
 			mNumWaves = 12;
@@ -988,6 +991,7 @@ void Board::PickBackground()
 	case GameMode::GAMEMODE_UPSELL:
 	case GameMode::GAMEMODE_INTRO:
 	case GameMode::GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST:
+	case GameMode::GAMEMODE_PUZZLE_SANDBOX:
 		mBackground = BackgroundType::BACKGROUND_3_POOL;
 		break;
 
@@ -1637,6 +1641,9 @@ void Board::PlaceRake()
 void Board::InitLawnMowers()
 {
 	GameMode aGameMode = mApp->mGameMode;
+	if (IsSandbox(mApp)) // MY MOD
+		return;
+
 	// levels that never have lawn mowers
 	if (aGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED || aGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST ||
 		aGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || aGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM ||
@@ -1668,7 +1675,7 @@ bool Board::ChooseSeedsOnCurrentLevel()
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM)
 		return false;
 
-	if (mApp->IsIZombieLevel() || mApp->IsSlotMachineLevel())
+	if (mApp->IsIZombieLevel() || mApp->IsSlotMachineLevel() || IsSandbox(mApp))
 		return false;
 
 	return (!mApp->IsFirstTimeAdventureMode() || mLevel > 7);
@@ -4425,6 +4432,12 @@ void Board::MouseDown(int x, int y, int theClickCount)
 		return;
 	}
 
+	if (SandboxMouseDown(this, x, y, theClickCount)) // MY MOD
+	{
+		mIgnoreMouseUp = true;
+		return;
+	}
+
 	UpdateMousePosition();
 	Widget::MouseDown(x, y, theClickCount);
 	mIgnoreMouseUp = !CanInteractWithBoardButtons();
@@ -5275,6 +5288,7 @@ bool Board::HasLevelAwardDropped()
 void Board::UpdateSunSpawning()
 {
 	if (StageIsNight() ||
+		IsSandbox(mApp) || // MY MOD
 		HasLevelAwardDropped() ||
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS ||
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ICE ||
@@ -5332,7 +5346,7 @@ void Board::NextWaveComing()
 
 void Board::UpdateZombieSpawning()
 {
-	if (mApp->mGameMode == GameMode::GAMEMODE_UPSELL || mApp->mGameMode == GameMode::GAMEMODE_INTRO)
+	if (mApp->mGameMode == GameMode::GAMEMODE_UPSELL || mApp->mGameMode == GameMode::GAMEMODE_INTRO || IsSandbox(mApp))
 		return;
 
 	if (mFinalWaveSoundCounter > 0)
@@ -7616,6 +7630,7 @@ void Board::Draw(Graphics* g)
 
 	mDrawCount++;
 	DrawGameObjects(g);
+	SandboxDraw(this, g); // MY MOD
 	ModMenuDraw(this, g); // MY MOD
 }
 
@@ -9305,6 +9320,9 @@ void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
 
 bool Board::CanDropLoot()
 {
+	if (IsSandbox(mApp)) // MY MOD
+		return false;
+
 	return !mCutScene->ShouldRunUpsellBoard() && (!mApp->IsFirstTimeAdventureMode() || mLevel >= 11);
 }
 

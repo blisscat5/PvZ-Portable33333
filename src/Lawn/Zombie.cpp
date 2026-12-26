@@ -4853,7 +4853,7 @@ void Zombie::CheckForBoardEdge()
 
 	if (mX <= aEdgeX && mHasHead)
 	{
-		if (mApp->IsIZombieLevel())
+		if (mApp->IsIZombieLevel() || mApp->mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX) // MY MOD: nothing is lost in the sandbox
 		{
 			DieNoLoot();
 		}

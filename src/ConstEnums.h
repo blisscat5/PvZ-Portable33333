@@ -147,7 +147,8 @@ enum ChallengePage : int32_t
 	CHALLENGE_PAGE_LIMBO = 2,
 	CHALLENGE_PAGE_PUZZLE = 3,
 	CHALLENGE_PAGE_CHALLENGE_2 = 4, // second page of mini-games
-	MAX_CHALLANGE_PAGES = 5
+	CHALLENGE_PAGE_PUZZLE_2 = 5, // MY MOD: second puzzle page
+	MAX_CHALLANGE_PAGES = 6
 };
 enum ChallengeState : int32_t
 {
@@ -455,6 +456,7 @@ enum GameMode : int32_t
 	GAMEMODE_INTRO,
 	GAMEMODE_CHALLENGE_FOOTBALL, // added at the end so existing save records don't shift
 	GAMEMODE_CHALLENGE_NEW_ZOMBIES_TEST, // MY MOD: test level for the new zombies
+	GAMEMODE_PUZZLE_SANDBOX, // MY MOD: Custom I, Zombie
 	NUM_GAME_MODES
 };
 enum GameObjectType : int32_t

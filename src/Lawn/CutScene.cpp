@@ -499,7 +499,7 @@ void CutScene::PlaceStreetZombies()
 		return;
 
 	mPlacedZombies = true;
-	if (mApp->IsFinalBossLevel())
+	if (mApp->IsFinalBossLevel() || mApp->mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX) // MY MOD: no preview in the sandbox
 		return;
 
 	// Count previewable zombies of each type in the wave list
@@ -599,6 +599,9 @@ void CutScene::PlaceLawnItems()
 	}
 	mPlacedLawnItems = true;
 
+	if (mApp->mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX) // MY MOD: no mowers, pots or rake
+		return;
+
 	if (!IsSurvivalRepick())
 	{
 		mBoard->InitLawnMowers();
@@ -619,6 +622,7 @@ bool CutScene::IsSurvivalRepick()
 bool CutScene::IsNonScrollingCutscene()
 {
 	return
+		mApp->mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX || // MY MOD
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ICE ||
 		mApp->mGameMode == GameMode::GAMEMODE_UPSELL ||
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN ||
@@ -711,6 +715,7 @@ void CutScene::StartLevelIntro()
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM ||
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND ||
 		mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM ||
+		mApp->mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX || // MY MOD
 		mApp->IsIZombieLevel() ||
 		mApp->IsWhackAZombieLevel() ||
 		mApp->IsScaryPotterLevel())
@@ -1316,7 +1321,7 @@ void CutScene::ShowShovel()
 		mApp->IsIZombieLevel())
 		return;
 
-	if (!mApp->IsFirstTimeAdventureMode() || mBoard->mLevel > 4)
+	if ((!mApp->IsFirstTimeAdventureMode() || mBoard->mLevel > 4) && mApp->mGameMode != GameMode::GAMEMODE_PUZZLE_SANDBOX) // MY MOD: the sandbox has its own REMOVE button
 	{
 		mBoard->mShowShovel = true;
 	}

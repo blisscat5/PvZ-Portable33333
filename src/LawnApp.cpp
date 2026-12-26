@@ -2000,6 +2000,7 @@ bool LawnApp::IsSurvivalMode()
 bool LawnApp::IsPuzzleMode()
 {
 	return
+		mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX || // MY MOD
 		(mGameMode >= GameMode::GAMEMODE_SCARY_POTTER_1 && mGameMode <= GameMode::GAMEMODE_SCARY_POTTER_ENDLESS) ||
 		(mGameMode >= GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_1 && mGameMode <= GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_ENDLESS);
 }
@@ -2040,6 +2041,7 @@ bool LawnApp::IsEndlessIZombie(GameMode theGameMode)
 bool LawnApp::IsContinuousChallenge()
 {
 	return
+		mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX || // MY MOD: placing and killing zombies never wins
 		IsArtChallenge() ||
 		IsSlotMachineLevel() ||
 		IsFinalBossLevel() ||
@@ -2172,6 +2174,7 @@ bool LawnApp::IsFinalBossLevel()
 bool LawnApp::IsChallengeWithoutSeedBank()
 {
 	return
+		mGameMode == GameMode::GAMEMODE_PUZZLE_SANDBOX || // MY MOD
 		mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS ||
 		mGameMode == GameMode::GAMEMODE_UPSELL ||
 		mGameMode == GameMode::GAMEMODE_INTRO ||

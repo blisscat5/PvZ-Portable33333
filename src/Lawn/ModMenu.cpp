@@ -119,6 +119,9 @@ namespace
 	}
 }
 
+void ModDrawButton(Graphics* g, const Rect& r, const std::string& theText, bool isDown) { DrawButton(g, r, theText, isDown); }
+void ModDrawWindow(Graphics* g, const Rect& r) { DrawWindow(g, r); }
+
 void ModMenuUpdate(Board* theBoard)
 {
 	LawnApp* aApp = theBoard->mApp;
@@ -149,7 +152,8 @@ void ModMenuUpdate(Board* theBoard)
 	gWinNow = false;
 	if (aWinNow && !theBoard->HasLevelAwardDropped() &&
 		aApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN &&
-		aApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM)
+		aApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM &&
+		aApp->mGameMode != GameMode::GAMEMODE_PUZZLE_SANDBOX)
 	{
 		// Same steps as the game's own built-in "win level" cheat.
 		aApp->mBoardResult = BoardResult::BOARDRESULT_CHEAT;
