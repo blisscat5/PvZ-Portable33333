@@ -273,6 +273,9 @@ public:
 	void                            ModCallHelmet();
 	// MY MOD: water Gargantuar (and the snorkel Imp he throws), Ice-shroom zombie
 	bool                            IsWaterThrower() const;
+	void                            ModAddFlagHead(bool theGatling);
+	Reanimation*                    ModShooterHead();
+	float                           ModConeSpeed();
 	void                            UpdateZombieIceShroomHead();
 	bool                            mModWaterLook = false; // almanac pictures only
 	void                            UpdateReanim();

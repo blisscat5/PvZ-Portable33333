@@ -30,6 +30,7 @@
 #include "GridItem.h"
 #include "LawnMower.h"
 #include "Challenge.h"
+#include "ModMenu.h"
 #include "Projectile.h"
 #include "../LawnApp.h"
 #include "../Resources.h"
@@ -647,6 +648,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		ReanimShowPrefix("anim_bucket", RENDER_GROUP_NORMAL);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
 		AttachShield();
+		if (ModDifficulty(mApp) >= 2)
+			ModAddFlagHead(ModDifficulty(mApp) == 3);
 
 		mPosX = WIDE_BOARD_WIDTH;
 		break;
@@ -949,7 +952,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
 		AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
 		aBodyReanim->mFrameBasePose = 0;
-		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 45.0f, 5.0f, 0.2f, -0.75f, 0.75f);
+		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 49.0f, 1.0f, 0.2f, -0.75f, 0.75f);
 
 		mVariant = false;
 		mBodyHealth = 500;
@@ -961,6 +964,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	case ZombieType::ZOMBIE_CACHED_POLEVAULTER_WITH_POLE:
 	case ZombieType::ZOMBIE_CACHED_HELMET:
 	case ZombieType::ZOMBIE_CACHED_WATER_GARG:
+	case ZombieType::ZOMBIE_CACHED_WATER_REDEYE:
 	case ZombieType::NUM_ZOMBIE_TYPES:
 	case ZombieType::NUM_CACHED_ZOMBIE_TYPES:
 	case ZombieType::ZOMBIE_INVALID:
@@ -1822,6 +1826,12 @@ void Zombie::UpdateZombieNewspaper()
 	}
 }
 
+float Zombie::ModConeSpeed()
+{
+	int aDifficulty = ModDifficulty(mApp);
+	return aDifficulty == 1 ? 1.5f : aDifficulty == 3 ? 3.0f : 2.0f;
+}
+
 void Zombie::UpdateZombiePolevaulter()
 {
 	if (mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT && mHasHead && mZombieHeight == ZombieHeight::HEIGHT_ZOMBIE_NORMAL)
@@ -1846,10 +1856,13 @@ void Zombie::UpdateZombiePolevaulter()
 			Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
 			float aAnimDuration = aBodyReanim->mFrameCount / aBodyReanim->mAnimRate * 100.0f;
 			int aJumpDistance = mX - aPlant->mX - 80;
+			if (ModDifficulty(mApp) == 1)
+				aJumpDistance += 80; // MY MOD: one long vault over 2 tiles
 			if (mApp->IsWallnutBowlingLevel())
 			{
 				aJumpDistance = 0;
 			}
+			mTargetCol = aPlant->mPlantCol; // MY MOD: remembered for crushing
 			mVelX = aJumpDistance / aAnimDuration;
 			mHasObject = false;
 		}
@@ -1896,13 +1909,27 @@ void Zombie::UpdateZombiePolevaulter()
 
 		if (aJumpEnds)
 		{
+			// MY MOD: on difficulty 3, a clean vault crushes the plant (a Tall-nut block doesn't)
+			if (ModDifficulty(mApp) == 3 && aBodyReanim->mLoopCount > 0 && mZombieHeight == ZombieHeight::HEIGHT_ZOMBIE_NORMAL &&
+				!mMindControlled && !mApp->IsWallnutBowlingLevel())
+			{
+				// everything on the tile goes: flower pot or lily pad, plant and pumpkin
+				for (Plant* aPlant : mBoard->mPlants)
+				{
+					bool aCoversTile = aPlant->mPlantCol == mTargetCol ||
+						(aPlant->mSeedType == SeedType::SEED_COBCANNON && aPlant->mPlantCol == mTargetCol - 1);
+					if (!aPlant->mDead && !aPlant->mSquished && aPlant->mRow == mRow && aCoversTile)
+						aPlant->Squish();
+				}
+			}
+
 			mX = static_cast<int>(mPosX);
 			mZombiePhase = ZombiePhase::PHASE_POLEVAULTER_POST_VAULT;
 			mZombieAttackRect = Rect(50, 0, 20, 115);
 
 			// MY MOD: after the first clean jump, get the pole back once
 			// (not if a Tall-nut blocked it; mVariant remembers it was used)
-			if (!mVariant && !mApp->IsWallnutBowlingLevel() && aBodyReanim->mLoopCount > 0 && mZombieHeight == ZombieHeight::HEIGHT_ZOMBIE_NORMAL)
+			if (!mVariant && ModDifficulty(mApp) > 1 && !mApp->IsWallnutBowlingLevel() && aBodyReanim->mLoopCount > 0 && mZombieHeight == ZombieHeight::HEIGHT_ZOMBIE_NORMAL)
 			{
 				mVariant = true;
 				mHasObject = true;
@@ -2447,6 +2474,36 @@ void Zombie::UpdateZombieImp()
 	}
 }
 
+// MY MOD: a Peashooter or Gatling Pea head on the flag zombie (his flag already uses mSpecialHeadReanimID)
+void Zombie::ModAddFlagHead(bool theGatling)
+{
+	Zombie::PreloadZombieResources(theGatling ? ZombieType::ZOMBIE_GATLING_HEAD : ZombieType::ZOMBIE_PEA_HEAD);
+	ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_head2", RENDER_GROUP_HIDDEN);
+
+	Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+	ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName("anim_head1");
+	aTrackInstance->mImageOverride = IMAGE_BLANK;
+	Reanimation* aHeadReanim = mApp->AddReanimation(0.0f, 0.0f, 0, theGatling ? ReanimationType::REANIM_GATLINGPEA : ReanimationType::REANIM_PEASHOOTER);
+	aHeadReanim->PlayReanim("anim_head_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+	AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
+	aBodyReanim->mFrameBasePose = 0;
+	PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 65.0f, -5.0f, 0.2f, -1.0f, 1.0f);
+	mPhaseCounter = 150;
+}
+
+// The plant head that does the shooting, or nullptr if there isn't one
+Reanimation* Zombie::ModShooterHead()
+{
+	if (mZombieType != ZombieType::ZOMBIE_FLAG)
+		return mApp->ReanimationTryToGet(mSpecialHeadReanimID);
+
+	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (aBodyReanim == nullptr || !aBodyReanim->TrackExists("anim_head1"))
+		return nullptr;
+	return FindReanimAttachment(aBodyReanim->GetTrackInstanceByName("anim_head1")->mAttachmentID);
+}
+
 void Zombie::UpdateZombiePeaHead()
 {
 	if (!mHasHead)
@@ -2455,12 +2512,12 @@ void Zombie::UpdateZombiePeaHead()
 	bool aSnow = mZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD;
 	if (mPhaseCounter == 35)
 	{
-		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
+		Reanimation* aHeadReanim = ModShooterHead();
 		aHeadReanim->PlayReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 35.0f);
 	}
 	else if (mPhaseCounter == 0)
 	{
-		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
+		Reanimation* aHeadReanim = ModShooterHead();
 		aHeadReanim->PlayReanim("anim_head_idle", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 15.0f);
 		mApp->PlayFoley(FoleyType::FOLEY_THROW);
 
@@ -2606,7 +2663,7 @@ void Zombie::UpdateZombieGatlingHead()
 
 	if (mPhaseCounter == 100)
 	{
-		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
+		Reanimation* aHeadReanim = ModShooterHead();
 		aHeadReanim->PlayReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 38.0f);
 	}
 	else if (mPhaseCounter == 18 || mPhaseCounter == 35 || mPhaseCounter == 51 || mPhaseCounter == 68)
@@ -2639,7 +2696,7 @@ void Zombie::UpdateZombieGatlingHead()
 	}
 	else if (mPhaseCounter == 0)
 	{
-		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
+		Reanimation* aHeadReanim = ModShooterHead();
 		aHeadReanim->PlayReanim("anim_head_idle", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 15.0f);
 		mPhaseCounter = 150;
 	}
@@ -3491,7 +3548,7 @@ void Zombie::UpdateZombiePool()
 	{
 		mAltitude--;
 		int aDepth = -40 * mScaleZombie;
-		if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR) // MY MOD
+		if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) // MY MOD
 			aDepth = -55;
 		else if (mZombieType == ZombieType::ZOMBIE_IMP)
 			aDepth = -25;
@@ -3737,6 +3794,15 @@ void Zombie::DropHead(unsigned int theDamageFlags)
 	if (TestBit(theDamageFlags, DamageFlags::DAMAGE_DOESNT_LEAVE_BODY))
 	{
 		return;
+	}
+
+	if (mZombieType == ZombieType::ZOMBIE_FLAG) // MY MOD: a plant head just disappears
+	{
+		if (Reanimation* aHead = ModShooterHead())
+		{
+			aHead->ReanimationDie();
+			return;
+		}
 	}
 
 	if (Zombie::IsZombotany(mZombieType) || HasNutHead())
@@ -4748,6 +4814,14 @@ void Zombie::UpdateActions()
 	if (mZombieType == ZombieType::ZOMBIE_GATLING_HEAD)
 	{
 		UpdateZombieGatlingHead();
+	}
+	if (mZombieType == ZombieType::ZOMBIE_FLAG)
+	{
+		Reanimation* aHead = ModShooterHead();
+		if (aHead && aHead->mReanimationType == ReanimationType::REANIM_GATLINGPEA)
+			UpdateZombieGatlingHead();
+		else if (aHead)
+			UpdateZombiePeaHead();
 	}
 	if (mZombieType == ZombieType::ZOMBIE_SQUASH_HEAD)
 	{
@@ -6070,7 +6144,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	g->ClearClipRect();
 
 	// MY MOD: the basic zombie's ducky tube, sized up for the Gargantuar
-	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR && (mModWaterLook || IsWaterThrower()) && !IsDeadOrDying() &&
+	if ((mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) && (mModWaterLook || IsWaterThrower()) && !IsDeadOrDying() &&
 		mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED && aBodyReanim->TrackExists("Zombie_gargantua_body1"))
 	{
 		SexyTransform2D aBodyMatrix;
@@ -7048,10 +7122,10 @@ void Zombie::StartWalkAnim(int theBlendTime)
 		return;
 
 	PickRandomSpeed();
-	// MY MOD: coneheads are 2x speed only after losing the cone
+	// MY MOD: coneheads speed up only after losing the cone
 	if (mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE && mHelmType == HelmType::HELMTYPE_NONE)
 	{
-		mVelX *= 2.0f;
+		mVelX *= ModConeSpeed();
 	}
 	// MY MOD: the flag zombie is always 2x speed
 	if (mZombieType == ZombieType::ZOMBIE_FLAG)
@@ -8056,10 +8130,10 @@ void Zombie::DropHelm(unsigned int theDamageFlags)
 		OverrideParticleScale(aParticle);
 	}
 
-	// MY MOD: coneheads that lose their cone move 2x as fast
+	// MY MOD: coneheads that lose their cone move faster
 	if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE && mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE)
 	{
-		mVelX *= 2.0f;
+		mVelX *= ModConeSpeed();
 		UpdateAnimSpeed();
 	}
 
@@ -8086,7 +8160,7 @@ int Zombie::TakeHelmDamage(int theDamage, unsigned int theDamageFlags)
 		bool aLostBucket = mHelmType == HelmType::HELMTYPE_PAIL && mZombieType == ZombieType::ZOMBIE_PAIL;
 		DropHelm(theDamageFlags);
 
-		// MY MOD: bucketheads lunge at the closest plant in front and hit it for 300
+		// MY MOD: bucketheads lunge at the closest plant in front (damage depends on difficulty)
 		if (aLostBucket && IsOnBoard() && mHasHead && !mMindControlled && !IsDeadOrDying())
 		{
 			Plant* aTarget = nullptr;
@@ -8103,10 +8177,15 @@ int Zombie::TakeHelmDamage(int theDamage, unsigned int theDamageFlags)
 			{
 				mPosX = std::min(mPosX, aTarget->mX - 5.0f);
 				mX = static_cast<int>(mPosX);
-				aTarget->mPlantHealth -= 300;
-				aTarget->mEatenFlashCountdown = 25;
-				if (aTarget->mPlantHealth <= 0)
-					aTarget->Die();
+				// difficulty 1: no damage, 2: 300 damage, 3: kills it outright
+				int aDifficulty = ModDifficulty(mApp);
+				if (aDifficulty > 1)
+				{
+					aTarget->mPlantHealth -= 300;
+					aTarget->mEatenFlashCountdown = 25;
+					if (aDifficulty == 3 || aTarget->mPlantHealth <= 0)
+						aTarget->Die();
+				}
 				mApp->PlayFoley(FoleyType::FOLEY_CHOMP);
 			}
 		}
@@ -9293,7 +9372,8 @@ void Zombie::ModCallHelmet()
 // MY MOD: a Gargantuar or Imp in a water lane
 bool Zombie::IsWaterThrower() const
 {
-	return (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_IMP) && mBoard &&
+	return (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
+		mZombieType == ZombieType::ZOMBIE_IMP) && mBoard &&
 		mFromWave != Zombie::ZOMBIE_WAVE_CUTSCENE && mBoard->StageHasPool() && mRow >= 0 && mRow < MAX_GRID_SIZE_Y &&
 		mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL;
 }

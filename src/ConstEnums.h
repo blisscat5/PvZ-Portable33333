@@ -1384,6 +1384,7 @@ enum ZombieType : int32_t
 	ZOMBIE_CACHED_POLEVAULTER_WITH_POLE,
 	ZOMBIE_CACHED_HELMET, // almanac only: a basic zombie in a football helmet
 	ZOMBIE_CACHED_WATER_GARG, // almanac only
+	ZOMBIE_CACHED_WATER_REDEYE, // almanac only
 	NUM_CACHED_ZOMBIE_TYPES
 };
 

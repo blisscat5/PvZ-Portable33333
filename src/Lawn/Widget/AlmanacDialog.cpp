@@ -43,12 +43,13 @@ bool gZombieDefeated[NUM_ZOMBIE_TYPES] = { false };
 static const ZombieType gPage2Zombies[NUM_ALMANAC_ZOMBIES_PAGE_2] = {
 	ZOMBIE_PEA_HEAD, ZOMBIE_WALLNUT_HEAD, ZOMBIE_JALAPENO_HEAD, ZOMBIE_GATLING_HEAD,
 	ZOMBIE_SQUASH_HEAD, ZOMBIE_TALLNUT_HEAD, ZOMBIE_REDEYE_GARGANTUAR, ZOMBIE_CACHED_HELMET,
-	ZOMBIE_SNOWPEA_HEAD, ZOMBIE_ICESHROOM_HEAD, ZOMBIE_CACHED_WATER_GARG
+	ZOMBIE_SNOWPEA_HEAD, ZOMBIE_ICESHROOM_HEAD, ZOMBIE_CACHED_WATER_GARG,
+	ZOMBIE_CACHED_WATER_REDEYE
 };
 
 static bool IsPage2Zombie(ZombieType theZombieType)
 {
-	return theZombieType == ZOMBIE_CACHED_HELMET || theZombieType == ZOMBIE_CACHED_WATER_GARG || (theZombieType > ZOMBIE_BOSS && theZombieType < NUM_ZOMBIE_TYPES);
+	return theZombieType == ZOMBIE_CACHED_HELMET || theZombieType == ZOMBIE_CACHED_WATER_GARG || theZombieType == ZOMBIE_CACHED_WATER_REDEYE || (theZombieType > ZOMBIE_BOSS && theZombieType < NUM_ZOMBIE_TYPES);
 }
 
 static void GetPage2Text(ZombieType theZombieType, const char*& theName, const char*& theText)
@@ -65,6 +66,7 @@ static void GetPage2Text(ZombieType theZombieType, const char*& theName, const c
 	case ZOMBIE_SNOWPEA_HEAD:      theName = "Snow Pea Zombie";    theText = "Fires snow peas that slow your plants."; break;
 	case ZOMBIE_ICESHROOM_HEAD:    theName = "Ice-shroom Zombie";  theText = "Goes off after a while, freezing and then chilling every plant."; break;
 	case ZOMBIE_CACHED_WATER_GARG: theName = "Water Gargantuar";   theText = "A Gargantuar in a ducky tube. He throws an Imp into the water."; break;
+	case ZOMBIE_CACHED_WATER_REDEYE: theName = "Water Red-eye";    theText = "A Red-eye Gargantuar in a ducky tube."; break;
 	default:                       theName = "Helmet Zombie";      theText = "A basic zombie protected by a football helmet."; break;
 	}
 }
@@ -210,12 +212,13 @@ void AlmanacDialog::SetupZombie()
 	mZombie = std::make_unique<Zombie>();
 	mZombie->mBoard = nullptr;
 	ZombieType aRealType = mSelectedZombie == ZOMBIE_CACHED_HELMET ? ZOMBIE_NORMAL :
-		mSelectedZombie == ZOMBIE_CACHED_WATER_GARG ? ZOMBIE_GARGANTUAR : mSelectedZombie;
+		mSelectedZombie == ZOMBIE_CACHED_WATER_GARG ? ZOMBIE_GARGANTUAR :
+		mSelectedZombie == ZOMBIE_CACHED_WATER_REDEYE ? ZOMBIE_REDEYE_GARGANTUAR : mSelectedZombie;
 	Zombie::PreloadZombieResources(aRealType);
 	mZombie->ZombieInitialize(0, aRealType, false, nullptr, Zombie::ZOMBIE_WAVE_UI);
 	if (mSelectedZombie == ZOMBIE_CACHED_HELMET)
 		mZombie->ModConvertToHelmet();
-	mZombie->mModWaterLook = mSelectedZombie == ZOMBIE_CACHED_WATER_GARG;
+	mZombie->mModWaterLook = mSelectedZombie == ZOMBIE_CACHED_WATER_GARG || mSelectedZombie == ZOMBIE_CACHED_WATER_REDEYE;
 	mZombie->mPosX = ALMANAC_ZOMBIE_POSITION_X;
 	mZombie->mPosY = ALMANAC_ZOMBIE_POSITION_Y;
 }
@@ -487,6 +490,7 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 				case ZombieType::ZOMBIE_BOBSLED:		aZombieGraphics.TranslateF(0, -8);	break;
 				case ZombieType::ZOMBIE_LADDER:			aZombieGraphics.TranslateF(0, -3);	break;
 				case ZombieType::ZOMBIE_CACHED_WATER_GARG:
+				case ZombieType::ZOMBIE_CACHED_WATER_REDEYE:
 				case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:	aZombieGraphics.TranslateF(15, 17);	break;
 				case ZombieType::ZOMBIE_CACHED_HELMET:	aZombieGraphics.TranslateF(0, 9);		break;
 				default: break;
@@ -578,13 +582,13 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 			aGimmick = "May spawn as a zombotany zombie.\n\nDifficulty 1: 5% Peashooter\nDifficulty 2: 10% Peashooter\nDifficulty 3: 20% Peashooter or Wall-nut";
 			break;
 		case ZombieType::ZOMBIE_TRAFFIC_CONE:
-			aGimmick = "Moves twice as fast once his cone falls off.";
+			aGimmick = "Speeds up once his cone falls off.\n\nDifficulty 1: 1.5x\nDifficulty 2: 2x\nDifficulty 3: 3x";
 			break;
 		case ZombieType::ZOMBIE_FLAG:
-			aGimmick = "Wears a bucket, carries a screen door and always moves at double speed.\n\nOnce the door breaks, he is enraged and chews twice as hard.";
+			aGimmick = "Wears a bucket, carries a screen door and moves at double speed. Chews twice as hard once the door breaks.\n\nDifficulty 2: Peashooter head\nDifficulty 3: Gatling Pea head";
 			break;
 		case ZombieType::ZOMBIE_POLEVAULTER:
-			aGimmick = "Gets his pole back after the first jump, so he can vault twice.\n\nA Tall-nut still stops him.";
+			aGimmick = "A Tall-nut stops him.\n\nDifficulty 1: one vault over 2 tiles\nDifficulty 2: vaults twice\nDifficulty 3: vaults twice, crushing plants";
 			break;
 		case ZombieType::ZOMBIE_DOOR:
 			aGimmick = "A Wall-nut head behind a screen door.\n\nInstant kills only break the door, and do nothing once it is gone. Can be chilled but never frozen.";
@@ -593,7 +597,7 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 			aGimmick = "Every 10 seconds, gives a football helmet to a basic zombie, then a Conehead, then a Buckethead.\n\nWith none around, he calls in a new Helmet zombie.";
 			break;
 		case ZombieType::ZOMBIE_PAIL:
-			aGimmick = "When damage knocks his bucket off, he lunges to the nearest plant ahead and hits it for 300.";
+			aGimmick = "When damage knocks his bucket off, he lunges to the nearest plant ahead.\n\nDifficulty 1: no damage\nDifficulty 2: 300 damage\nDifficulty 3: kills it";
 			break;
 		case ZombieType::ZOMBIE_NEWSPAPER:
 			aGimmick = "Wears a cone.\n\nOn death he leaves a gravestone that crushes plants. If a grave is already there, a Buckethead rises.";

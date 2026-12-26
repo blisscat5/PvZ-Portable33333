@@ -263,12 +263,14 @@ std::unique_ptr<MemoryImage> ReanimatorCache::MakeCachedZombieFrame(ZombieType t
 	aMemoryGraphics.SetLinearBlend(true);
 
 	// Page 2 almanac zombies have plant heads or extra gear, so take a picture of a real one
-	if (theZombieType == ZombieType::ZOMBIE_CACHED_HELMET || theZombieType == ZombieType::ZOMBIE_CACHED_WATER_GARG ||
+	if (theZombieType == ZombieType::ZOMBIE_CACHED_HELMET || theZombieType == ZombieType::ZOMBIE_CACHED_WATER_GARG || theZombieType == ZombieType::ZOMBIE_CACHED_WATER_REDEYE ||
 		(theZombieType > ZombieType::ZOMBIE_BOSS && theZombieType < ZombieType::NUM_ZOMBIE_TYPES))
 	{
 		bool aHelmet = theZombieType == ZombieType::ZOMBIE_CACHED_HELMET;
-		bool aWaterGarg = theZombieType == ZombieType::ZOMBIE_CACHED_WATER_GARG;
-		ZombieType aRealType = aHelmet ? ZombieType::ZOMBIE_NORMAL : aWaterGarg ? ZombieType::ZOMBIE_GARGANTUAR : theZombieType;
+		bool aWaterRedeye = theZombieType == ZombieType::ZOMBIE_CACHED_WATER_REDEYE;
+		bool aWaterGarg = aWaterRedeye || theZombieType == ZombieType::ZOMBIE_CACHED_WATER_GARG;
+		ZombieType aRealType = aHelmet ? ZombieType::ZOMBIE_NORMAL : aWaterRedeye ? ZombieType::ZOMBIE_REDEYE_GARGANTUAR :
+			aWaterGarg ? ZombieType::ZOMBIE_GARGANTUAR : theZombieType;
 		Zombie::PreloadZombieResources(aRealType);
 
 		auto aZombie = std::make_unique<Zombie>();
