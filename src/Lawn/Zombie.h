@@ -35,7 +35,7 @@ class Image;
 
 constexpr const int MAX_ZOMBIE_FOLLOWERS = 4;
 constexpr const int NUM_BOBSLED_FOLLOWERS = 3;
-constexpr const int NUM_BACKUP_DANCERS = 4;
+constexpr const int NUM_BACKUP_DANCERS = 8; // MY MOD: the diagonals too
 constexpr const int NUM_BOSS_BUNGEES = 3;
 
 enum ZombieAttackType : int32_t
@@ -268,6 +268,14 @@ public:
 	void                            DetachShield();
 	// MY MOD: screen door and football zombie gimmicks
 	bool                            ResistInstaKill();
+	// MY MOD: instant kills only deal 1800 damage to anything tougher than that
+	bool                            ModSurvivesInstaKill() const { return mBodyHealth + mHelmHealth + mShieldHealth + mFlyingHealth > 1800; }
+	const char*                     ModHeadTrack();
+	Zombie*                         ModFindBackup(Zombie* theLeader, int theSlot);
+	void                            ModOnRemoved();
+	void                            ModBuffBobsled();
+	void                            ModAddSnowPeaHead();
+	bool                            mModNoRevive = false; // set while the board is being cleared
 	bool                            HasNutHead() const { return mZombieType == ZombieType::ZOMBIE_DOOR; }
 	void                            ModConvertToHelmet();
 	void                            ModCallHelmet();

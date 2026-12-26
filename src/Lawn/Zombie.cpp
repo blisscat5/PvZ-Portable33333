@@ -534,6 +534,11 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 
 	case ZombieType::ZOMBIE_SNORKEL:
+		if (ModDifficulty(mApp) >= 2) // MY MOD
+		{
+			mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
+			mHelmHealth = mHelmMaxHealth = 370;
+		}
 		mZombieRect = Rect(12, 0, 62, 115);
 		mZombieAttackRect = Rect(-5, 0, 55, 115);
 		SetupWaterTrack("Zombie_snorkle_whitewater");
@@ -722,6 +727,22 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		}
 		mBodyHealth = 500;
 		mVariant = false;
+		// MY MOD: cone on difficulty 2, bucket (or rarely a football helmet) on 3
+		if (ModDifficulty(mApp) == 2)
+		{
+			mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
+			mHelmHealth = mHelmMaxHealth = 370;
+		}
+		else if (ModDifficulty(mApp) == 3)
+		{
+			if (IsOnBoard() && !Rand(10))
+				ModConvertToHelmet();
+			else
+			{
+				mHelmType = HelmType::HELMTYPE_PAIL;
+				mHelmHealth = mHelmMaxHealth = 1100;
+			}
+		}
 		break;
 
 	case ZombieType::ZOMBIE_BACKUP_DANCER:
@@ -2025,6 +2046,8 @@ void Zombie::UpdateZombieDolphinRider()
 				mApp->PlayFoley(FoleyType::FOLEY_DOLPHIN_BEFORE_JUMPING);
 				mApp->PlayFoley(FoleyType::FOLEY_PLANT_WATER);
 
+				// MY MOD: difficulty 3 jumps 2 tiles, but a Tall-nut holds it to 1
+				mTargetCol = ModDifficulty(mApp) == 3 && aPlant->mSeedType != SeedType::SEED_TALLNUT ? 1 : 0;
 				mVelX = 0.5f;
 				mZombiePhase = ZombiePhase::PHASE_DOLPHIN_IN_JUMP;
 				mPhaseCounter = DOLPHIN_JUMP_TIME;
@@ -2038,19 +2061,12 @@ void Zombie::UpdateZombieDolphinRider()
 		mAltitude = PvzpAnimateCurveFloat(DOLPHIN_JUMP_TIME, 0, mPhaseCounter, 0.0f, 10.0f, PvzpCurves::CURVE_LINEAR);
 
 		bool aJumpEnds = false;
+		// MY MOD: nothing blocks the jump any more. mTargetCol 1 means a 2 tile jump.
+		if (mTargetCol == 1 && mPhaseCounter > 0)
+			mPosX -= 80.0f / DOLPHIN_JUMP_TIME;
+
 		if (aBodyReanim->ShouldTriggerTimedEvent(0.3f))
 		{
-			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
-			if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT)
-			{
-				mApp->PlayFoley(FoleyType::FOLEY_BONK);
-				aJumpEnds = true;
-				mApp->AddPvzpParticle(aPlant->mX + 60, aPlant->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
-
-				mZombieHeight = ZombieHeight::HEIGHT_FALLING;
-				mPosX = aPlant->mX + 25.0f;
-				mAltitude = 30.0f;
-			}
 		}
 		else if (aBodyReanim->ShouldTriggerTimedEvent(0.49f))
 		{
@@ -2064,6 +2080,8 @@ void Zombie::UpdateZombieDolphinRider()
 		{
 			aJumpEnds = true;
 			mPosX -= 94.0f;
+			if (mTargetCol == 1)
+				mPosX -= 80.0f * std::max(mPhaseCounter, 0) / DOLPHIN_JUMP_TIME; // the rest of the long jump
 			mAltitude = 0.0f;
 		}
 
@@ -2504,12 +2522,140 @@ Reanimation* Zombie::ModShooterHead()
 	return FindReanimAttachment(aBodyReanim->GetTrackInstanceByName("anim_head1")->mAttachmentID);
 }
 
+// MY MOD: the track that gear and plant heads hang from, which isn't named the same everywhere
+const char* Zombie::ModHeadTrack()
+{
+	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (aBodyReanim == nullptr)
+		return nullptr;
+
+	for (const char* aName : { "anim_head1", "anim_head", "anim_head2" })
+	{
+		if (aBodyReanim->TrackExists(aName))
+			return aName;
+	}
+	return nullptr;
+}
+
+void Zombie::ModAddSnowPeaHead()
+{
+	const char* aTrack = ModHeadTrack();
+	if (aTrack == nullptr)
+		return;
+
+	Zombie::PreloadZombieResources(ZombieType::ZOMBIE_SNOWPEA_HEAD);
+	ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_head2", RENDER_GROUP_HIDDEN);
+	Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+	ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName(aTrack);
+	aTrackInstance->mImageOverride = IMAGE_BLANK;
+	Reanimation* aHeadReanim = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_SNOWPEA);
+	aHeadReanim->PlayReanim("anim_head_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+	mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
+	AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
+	aBodyReanim->mFrameBasePose = 0;
+	PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 65.0f, -5.0f, 0.2f, -1.0f, 1.0f);
+	mPhaseCounter = 150;
+}
+
+// Difficulty gear for a new bobsled team. mTargetCol marks the team, mTargetRow 2 the front rider.
+void Zombie::ModBuffBobsled()
+{
+	int aTeam = static_cast<int>(mBoard->ZombieGetID(this));
+	mTargetCol = aTeam;
+	mTargetRow = 2;
+	for (int i = 0; i < NUM_BOBSLED_FOLLOWERS; i++)
+	{
+		Zombie* aFollower = mBoard->ZombieTryToGet(mFollowerZombieID[i]);
+		if (aFollower == nullptr)
+			continue;
+
+		aFollower->mTargetCol = aTeam;
+		if (i == 0 && ModDifficulty(mApp) >= 2)
+			aFollower->ModAddSnowPeaHead();
+	}
+}
+
+Zombie* Zombie::ModFindBackup(Zombie* theLeader, int theSlot)
+{
+	ZombieID aLeaderId = mBoard->ZombieGetID(theLeader);
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (!aZombie->mDead && aZombie->mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER &&
+			aZombie->mRelatedZombieID == aLeaderId && aZombie->mTargetRow == theSlot)
+			return aZombie;
+	}
+	return nullptr;
+}
+
+// Gimmicks that happen when a zombie is gone for good
+void Zombie::ModOnRemoved()
+{
+	if (mDead || mModNoRevive || !IsOnBoard() || mBoard->HasLevelAwardDropped() || mFromWave == Zombie::ZOMBIE_WAVE_WINNER ||
+		mMindControlled || mZombiePhase == ZombiePhase::PHASE_ZOMBIE_MOWERED)
+		return;
+
+	int aDifficulty = ModDifficulty(mApp);
+	if (mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER && mTargetCol != 777) // 777: already revived once
+	{
+		int aChance = aDifficulty == 1 ? 10 : aDifficulty == 2 ? 20 : 100;
+		if (Rand(100) >= aChance)
+			return;
+
+		Zombie* aRiser = mBoard->AddZombieInRow(ZombieType::ZOMBIE_BACKUP_DANCER, mRow, mFromWave);
+		if (aRiser == nullptr)
+			return;
+
+		aRiser->mPosX = mPosX;
+		aRiser->mX = static_cast<int>(mPosX);
+		aRiser->mAltitude = ZOMBIE_BACKUP_DANCER_RISE_HEIGHT;
+		aRiser->mZombiePhase = ZombiePhase::PHASE_DANCER_RISING;
+		aRiser->mPhaseCounter = 150;
+		aRiser->mRelatedZombieID = mRelatedZombieID;
+		aRiser->mTargetRow = mTargetRow;
+		aRiser->mTargetCol = 777;
+		aRiser->SetAnimRate(0.0f);
+		mApp->AddPvzpParticle(aRiser->mX + 60, aRiser->mY + 110, Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PARTICLE, mRow, 0), ParticleEffect::PARTICLE_DANCER_RISE);
+		mApp->PlayFoley(FoleyType::FOLEY_GRAVESTONE_RUMBLE);
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_ZAMBONI)
+	{
+		// a Jalapeno melts the trail before it kills, leaving only 20 on the timer
+		if (aDifficulty >= 2 && mBoard->mIceTimer[mRow] > 20)
+			mBoard->AddZombieInRow(ZombieType::ZOMBIE_BOBSLED, mRow, mFromWave);
+		if (aDifficulty == 3)
+			mBoard->AddZombieInRow(ZombieType::ZOMBIE_ICESHROOM_HEAD, mRow, mFromWave);
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_BOBSLED && aDifficulty == 3 && mTargetRow != 1 && mTargetCol != -1)
+	{
+		// only the last one of a team rolls for a replacement
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			if (aZombie != this && !aZombie->mDead && aZombie->mZombieType == ZombieType::ZOMBIE_BOBSLED && aZombie->mTargetCol == mTargetCol)
+				return;
+		}
+		if (mBoard->mIceTimer[mRow] <= 20 || Rand(5))
+			return;
+
+		// built here rather than with AddZombieInRow, so that it gets no difficulty gear
+		Zombie* aLeader = mBoard->mZombies.DataArrayAlloc();
+		aLeader->ZombieInitialize(mRow, ZombieType::ZOMBIE_BOBSLED, false, nullptr, mFromWave);
+		aLeader->mTargetRow = 1;
+		for (int i = 0; i < NUM_BOBSLED_FOLLOWERS; i++)
+		{
+			Zombie* aFollower = mBoard->mZombies.DataArrayAlloc();
+			aFollower->ZombieInitialize(mRow, ZombieType::ZOMBIE_BOBSLED, false, aLeader, mFromWave);
+			aFollower->mTargetRow = 1;
+		}
+	}
+}
+
 void Zombie::UpdateZombiePeaHead()
 {
 	if (!mHasHead)
 		return;
 
-	bool aSnow = mZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD;
+	bool aSnow = mZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD || mZombieType == ZombieType::ZOMBIE_BOBSLED;
 	if (mPhaseCounter == 35)
 	{
 		Reanimation* aHeadReanim = ModShooterHead();
@@ -2522,7 +2668,7 @@ void Zombie::UpdateZombiePeaHead()
 		mApp->PlayFoley(FoleyType::FOLEY_THROW);
 
 		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
-		int aTrackIndex = aBodyReanim->FindTrackIndex("anim_head1");
+		int aTrackIndex = aBodyReanim->FindTrackIndex(ModHeadTrack());
 		ReanimatorTransform aTransform;
 		aBodyReanim->GetCurrentTransform(aTrackIndex, &aTransform);
 
@@ -2671,7 +2817,7 @@ void Zombie::UpdateZombieGatlingHead()
 		mApp->PlayFoley(FoleyType::FOLEY_THROW);
 
 		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
-		int aTrackIndex = aBodyReanim->FindTrackIndex("anim_head1");
+		int aTrackIndex = aBodyReanim->FindTrackIndex(ModHeadTrack());
 		ReanimatorTransform aTransform;
 		aBodyReanim->GetCurrentTransform(aTrackIndex, &aTransform);
 
@@ -2866,6 +3012,11 @@ void Zombie::UpdateZombieBobsled()
 			mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
 			if (GetBobsledPosition() == 0)
 			{
+				if (mTargetRow == 2) // MY MOD
+				{
+					mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
+					mHelmHealth = mHelmMaxHealth = 370;
+				}
 				for (int i = 0; i < NUM_BOBSLED_FOLLOWERS; i++)
 				{
 					Zombie* aZombie = mBoard->ZombieGet(mFollowerZombieID[i]);
@@ -3029,7 +3180,7 @@ void Zombie::UpdateZombieDigger()
 
 ZombieID Zombie::SummonBackupDancer(int theRow, int thePosX)
 {
-	if (!mBoard->RowCanHaveZombieType(theRow, ZombieType::ZOMBIE_BACKUP_DANCER))
+	if (theRow < 0 || theRow >= MAX_GRID_SIZE_Y || !mBoard->RowCanHaveZombieType(theRow, ZombieType::ZOMBIE_BACKUP_DANCER))
 		return ZombieID::ZOMBIEID_NULL;
 
 	Zombie* aZombie = mBoard->AddZombie(ZombieType::ZOMBIE_BACKUP_DANCER, mFromWave);
@@ -3063,6 +3214,10 @@ ZombieID Zombie::SummonBackupDancer(int theRow, int thePosX)
 	return mBoard->ZombieGetID(aZombie);
 }
 
+// MY MOD: up, down, left, right, then the four diagonals
+static const int gBackupRow[NUM_BACKUP_DANCERS] = { -1, 1, 0, 0, -1, -1, 1, 1 };
+static const int gBackupX[NUM_BACKUP_DANCERS] = { 0, 0, -100, 100, -100, 100, -100, 100 };
+
 void Zombie::SummonBackupDancers()
 {
 	if (!mHasHead)
@@ -3070,19 +3225,11 @@ void Zombie::SummonBackupDancers()
 
 	for (int i = 0; i < NUM_BACKUP_DANCERS; i++)
 	{
-		if (mBoard->ZombieTryToGet(mFollowerZombieID[i]) == nullptr)
+		if (ModFindBackup(this, i) == nullptr)
 		{
-			int aRow = 0, aPosX = 0;
-			switch (i)
-			{
-			case 0:     aRow = mRow - 1;    aPosX = mPosX;          break;
-			case 1:     aRow = mRow + 1;    aPosX = mPosX;          break;
-			case 2:     aRow = mRow;        aPosX = mPosX - 100;    break;
-			case 3:     aRow = mRow;        aPosX = mPosX + 100;    break;
-			default:    PVZP_ASSERT(false);                               break;
-			}
-
-			mFollowerZombieID[i] = SummonBackupDancer(aRow, aPosX);
+			Zombie* aDancer = mBoard->ZombieTryToGet(SummonBackupDancer(mRow + gBackupRow[i], mPosX + gBackupX[i]));
+			if (aDancer)
+				aDancer->mTargetRow = i;
 		}
 	}
 }
@@ -3091,20 +3238,10 @@ bool Zombie::NeedsMoreBackupDancers()
 {
 	for (int i = 0; i < NUM_BACKUP_DANCERS; i++)
 	{
-		if (mBoard->ZombieTryToGet(mFollowerZombieID[i]) == nullptr)
-		{
-			if (i == 0 && !mBoard->RowCanHaveZombieType(mRow - 1, ZombieType::ZOMBIE_BACKUP_DANCER))
-			{
-				continue;
-			}
-
-			if (i == 1 && !mBoard->RowCanHaveZombieType(mRow + 1, ZombieType::ZOMBIE_BACKUP_DANCER))
-			{
-				continue;
-			}
-
+		int aRow = mRow + gBackupRow[i];
+		if (aRow >= 0 && aRow < MAX_GRID_SIZE_Y && mBoard->RowCanHaveZombieType(aRow, ZombieType::ZOMBIE_BACKUP_DANCER) &&
+			ModFindBackup(this, i) == nullptr)
 			return true;
-		}
 	}
 
 	return false;
@@ -4291,7 +4428,7 @@ bool Zombie::ZombieNotWalking()
 
 			for (int i = 0; i < NUM_BACKUP_DANCERS; i++)
 			{
-				Zombie* aDancer = mBoard->ZombieTryToGet(aLeader->mFollowerZombieID[i]);
+				Zombie* aDancer = ModFindBackup(aLeader, i);
 				if (aDancer && (aDancer->IsImmobilizied() || aDancer->mIsEating))
 				{
 					return true;
@@ -4307,7 +4444,7 @@ void Zombie::UpdateZamboni()
 {
 	if (mPosX > 400.0f && !mFlatTires)
 	{
-		mVelX = PvzpAnimateCurveFloat(700, 300, mPosX, 0.25f, 0.05f, PvzpCurves::CURVE_LINEAR);
+		mVelX = PvzpAnimateCurveFloat(700, 300, mPosX, 0.25f, 0.05f, PvzpCurves::CURVE_LINEAR) * 1.2f; // MY MOD
 	}
 	else if (mFlatTires && mVelX > 0.0005f)
 	{
@@ -4806,6 +4943,18 @@ void Zombie::UpdateActions()
 	if (mZombieType == ZombieType::ZOMBIE_PEA_HEAD || mZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD)
 	{
 		UpdateZombiePeaHead();
+	}
+	if (mZombieType == ZombieType::ZOMBIE_BOBSLED && mZombiePhase == ZombiePhase::PHASE_ZOMBIE_NORMAL && ModShooterHead())
+	{
+		UpdateZombiePeaHead();
+	}
+	// MY MOD: on difficulty 3, a Snorkel zombie alive for 20 seconds calls a pool ambush, once
+	if (mZombieType == ZombieType::ZOMBIE_SNORKEL && mTargetCol != 777 && mZombieAge >= 2000 && ModDifficulty(mApp) == 3 &&
+		mHasHead && !mMindControlled && !IsDeadOrDying() && mFromWave != Zombie::ZOMBIE_WAVE_WINNER &&
+		mBoard->StageHasPool() && mBoard->mIceTrapCounter == 0)
+	{
+		mTargetCol = 777;
+		mBoard->SpawnZombiesFromPool();
 	}
 	if (mZombieType == ZombieType::ZOMBIE_JALAPENO_HEAD)
 	{
@@ -6106,24 +6255,40 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		aBodyReanim->DrawRenderGroup(g, RENDER_GROUP_ZOMBATAR_HEAD);
 	}
 
-	// MY MOD: cone on the newspaper zombie's head, cracking as it takes damage
-	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE &&
-		aBodyReanim->TrackExists("anim_head1"))
+	// MY MOD: cone or bucket on zombies whose animation doesn't come with one
+	bool aCone = mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE &&
+		(mZombieType == ZombieType::ZOMBIE_NEWSPAPER || !aBodyReanim->TrackExists("anim_cone"));
+	bool aBucket = mHelmType == HelmType::HELMTYPE_PAIL && !aBodyReanim->TrackExists("anim_bucket");
+	// the front bobsledder wears his cone on the sled too, before it becomes his armor
+	bool aSledCone = mZombieType == ZombieType::ZOMBIE_BOBSLED && mTargetRow == 2 && mHelmType != HelmType::HELMTYPE_TRAFFIC_CONE &&
+		(mZombiePhase == ZombiePhase::PHASE_BOBSLED_SLIDING || mZombiePhase == ZombiePhase::PHASE_BOBSLED_BOARDING ||
+		 mZombiePhase == ZombiePhase::PHASE_BOBSLED_CRASHING);
+	const char* aGearTrack = ModHeadTrack();
+	if ((aCone || aBucket || aSledCone) && mHasHead && aGearTrack)
 	{
 		// During the gasp after losing his paper, a different head part is shown
-		const char* aHeadTrack = mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MADDENING &&
-			aBodyReanim->TrackExists("anim_head_look") ? "anim_head_look" : "anim_head1";
-		int aDamage = GetHelmDamageIndex();
-		Image* aCone = aDamage == 0 ? IMAGE_REANIM_ZOMBIE_CONE1 : aDamage == 1 ? IMAGE_REANIM_ZOMBIE_CONE2 : IMAGE_REANIM_ZOMBIE_CONE3;
+		if (mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MADDENING && aBodyReanim->TrackExists("anim_head_look"))
+			aGearTrack = "anim_head_look";
+
+		int aDamage = aSledCone ? 0 : GetHelmDamageIndex();
+		Image* aGear = aBucket ?
+			(aDamage == 0 ? IMAGE_REANIM_ZOMBIE_BUCKET1 : aDamage == 1 ? IMAGE_REANIM_ZOMBIE_BUCKET2 : IMAGE_REANIM_ZOMBIE_BUCKET3) :
+			(aDamage == 0 ? IMAGE_REANIM_ZOMBIE_CONE1 : aDamage == 1 ? IMAGE_REANIM_ZOMBIE_CONE2 : IMAGE_REANIM_ZOMBIE_CONE3);
 		SexyTransform2D aMatrix;
-		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex(aHeadTrack), aMatrix);
-		if (aCone)
-			g->DrawImage(aCone, static_cast<int>(aMatrix.m02) + 6 - aCone->mWidth / 2, static_cast<int>(aMatrix.m12) - aCone->mHeight + 2);
+		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex(aGearTrack), aMatrix);
+		if (aGear)
+		{
+			g->SetColorizeImages(true);
+			g->SetColor(aColorOverride);
+			g->DrawImage(aGear, static_cast<int>(aMatrix.m02) + 6 - aGear->mWidth / 2,
+				static_cast<int>(aMatrix.m12) - aGear->mHeight + (aBucket ? 8 : 2));
+			g->SetColorizeImages(false);
+		}
 	}
 
 	// MY MOD: football helmet on a Helmet zombie
 	if (mZombieType != ZombieType::ZOMBIE_FOOTBALL && mHelmType == HelmType::HELMTYPE_FOOTBALL && mHasHead &&
-		aBodyReanim->TrackExists("anim_head1"))
+		ModHeadTrack())
 	{
 		int aDamage = GetHelmDamageIndex();
 		Image* aHelmet = aDamage == 0 ? IMAGE_REANIM_ZOMBIE_FOOTBALL_HELMET :
@@ -6132,7 +6297,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		{
 			SexyVector2 aOffset = ModHelmetOffset(mApp);
 			SexyTransform2D aMatrix;
-			aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex("anim_head1"), aMatrix);
+			aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex(ModHeadTrack()), aMatrix);
 			g->SetColorizeImages(true);
 			g->SetColor(aColorOverride); // fades and turns blue with the zombie
 			g->DrawImage(aHelmet, static_cast<int>(aMatrix.m02 + aOffset.x) - aHelmet->mWidth / 2,
@@ -6722,6 +6887,19 @@ bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 	if (!mInPool && mBoard->IsPoolSquare(thePlant->mPlantCol, thePlant->mRow))
 		return false;
 
+	// MY MOD: from difficulty 2 the Dolphin Rider swims straight over an empty Lily Pad
+	if (mZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER && thePlant->mSeedType == SeedType::SEED_LILYPAD && ModDifficulty(mApp) >= 2)
+	{
+		bool aOccupied = false;
+		for (Plant* aOther : mBoard->mPlants)
+		{
+			if (aOther != thePlant && !aOther->mDead && aOther->mRow == thePlant->mRow && aOther->mPlantCol == thePlant->mPlantCol)
+				aOccupied = true;
+		}
+		if (!aOccupied)
+			return false;
+	}
+
 	if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING)
 	{
 		return thePlant->mSeedType == SeedType::SEED_POTATOMINE && thePlant->mState == PlantState::STATE_NOTREADY;
@@ -6983,7 +7161,7 @@ bool Zombie::IsMovingAtChilledSpeed()
 
 			for (int i = 0; i < NUM_BACKUP_DANCERS; i++)
 			{
-				Zombie* aDancer = mBoard->ZombieTryToGet(aLeader->mFollowerZombieID[i]);
+				Zombie* aDancer = ModFindBackup(aLeader, i);
 				if (aDancer && aDancer->mChilledCounter > 0)
 				{
 					return true;
@@ -7242,6 +7420,10 @@ void Zombie::CheckIfPreyCaught()
 	{
 		aTicksBetweenEats *= 2;
 	}
+	if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	{
+		aTicksBetweenEats /= 2; // MY MOD: chews twice as fast
+	}
 	if (mZombieAge % aTicksBetweenEats != 0)
 	{
 		return;
@@ -7379,25 +7561,12 @@ void Zombie::StartMindControlled()
 	{
 		for (int i = 0; i < NUM_BACKUP_DANCERS; i++)
 		{
-			mFollowerZombieID[i] = ZombieID::ZOMBIEID_NULL;
+			if (Zombie* aDancer = ModFindBackup(this, i))
+				aDancer->mRelatedZombieID = ZombieID::ZOMBIEID_NULL;
 		}
 	}
 	else if (mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER)
 	{
-		Zombie* aLeader = mBoard->ZombieTryToGet(mRelatedZombieID);
-		if (aLeader)
-		{
-			ZombieID aId = mBoard->ZombieGetID(this);
-			for (int i = 0; i < NUM_BACKUP_DANCERS; i++)
-			{
-				if (aLeader->mFollowerZombieID[i] == aId)
-				{
-					aLeader->mFollowerZombieID[i] = ZombieID::ZOMBIEID_NULL;
-					break;
-				}
-			}
-		}
-
 		mRelatedZombieID = ZombieID::ZOMBIEID_NULL;
 	}
 	else
@@ -7832,6 +8001,8 @@ void Zombie::BungeeDie()
 
 void Zombie::DieNoLoot()
 {
+	ModOnRemoved(); // MY MOD
+
 	StopZombieSound();
 	AttachmentDie(mAttachmentID);
 	mApp->RemoveReanimation(mBodyReanimID);
@@ -8094,21 +8265,29 @@ void Zombie::DropHelm(unsigned int theDamageFlags)
 	if (mHelmType == HelmType::HELMTYPE_TRAFFIC_CONE)
 	{
 		// MY MOD: the newspaper zombie has no cone track
-		GetTrackPosition(mZombieType == ZombieType::ZOMBIE_NEWSPAPER ? "anim_head1" : "anim_cone", aPosX, aPosY);
+		Reanimation* aReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+		const char* aTrack = mZombieType != ZombieType::ZOMBIE_NEWSPAPER && aReanim && aReanim->TrackExists("anim_cone") ? "anim_cone" : ModHeadTrack();
+		if (aTrack)
+			GetTrackPosition(aTrack, aPosX, aPosY);
 		ReanimShowPrefix("anim_cone", RENDER_GROUP_HIDDEN);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_NORMAL);
 		aEffect = ParticleEffect::PARTICLE_ZOMBIE_TRAFFIC_CONE;
 	}
 	else if (mHelmType == HelmType::HELMTYPE_PAIL)
 	{
-		GetTrackPosition("anim_bucket", aPosX, aPosY);
+		Reanimation* aReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+		const char* aTrack = aReanim && aReanim->TrackExists("anim_bucket") ? "anim_bucket" : ModHeadTrack();
+		if (aTrack)
+			GetTrackPosition(aTrack, aPosX, aPosY);
 		ReanimShowPrefix("anim_bucket", RENDER_GROUP_HIDDEN);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_NORMAL);
 		aEffect = ParticleEffect::PARTICLE_ZOMBIE_PAIL;
 	}
 	else if (mHelmType == HelmType::HELMTYPE_FOOTBALL)
 	{
-		GetTrackPosition(mZombieType == ZombieType::ZOMBIE_FOOTBALL ? "zombie_football_helmet" : "anim_head1", aPosX, aPosY); // MY MOD
+		const char* aTrack = mZombieType == ZombieType::ZOMBIE_FOOTBALL ? "zombie_football_helmet" : ModHeadTrack(); // MY MOD
+		if (aTrack)
+			GetTrackPosition(aTrack, aPosX, aPosY);
 		ReanimShowPrefix("zombie_football_helmet", RENDER_GROUP_HIDDEN);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_NORMAL);
 		aEffect = ParticleEffect::PARTICLE_ZOMBIE_HELMET;
@@ -8204,11 +8383,11 @@ int Zombie::TakeHelmDamage(int theDamage, unsigned int theDamageFlags)
 		{
 			aBodyReanim->SetImageOverride("anim_cone", IMAGE_REANIM_ZOMBIE_CONE3);
 		}
-		else if (mHelmType == HelmType::HELMTYPE_PAIL && aDamageIndexAfterDamage == 1)
+		else if (mHelmType == HelmType::HELMTYPE_PAIL && aDamageIndexAfterDamage == 1 && aBodyReanim && aBodyReanim->TrackExists("anim_bucket"))
 		{
 			aBodyReanim->SetImageOverride("anim_bucket", IMAGE_REANIM_ZOMBIE_BUCKET2);
 		}
-		else if (mHelmType == HelmType::HELMTYPE_PAIL && aDamageIndexAfterDamage == 2)
+		else if (mHelmType == HelmType::HELMTYPE_PAIL && aDamageIndexAfterDamage == 2 && aBodyReanim && aBodyReanim->TrackExists("anim_bucket"))
 		{
 			PVZP_ASSERT(aBodyReanim);
 			aBodyReanim->SetImageOverride("anim_bucket", IMAGE_REANIM_ZOMBIE_BUCKET3);
@@ -9133,7 +9312,7 @@ void Zombie::ApplyBurn()
 	if (ResistInstaKill()) // MY MOD
 		return;
 
-	if (mBodyHealth >= 1800 || mZombieType == ZombieType::ZOMBIE_BOSS)
+	if (ModSurvivesInstaKill() || mZombieType == ZombieType::ZOMBIE_BOSS) // MY MOD
 	{
 		TakeDamage(1800, 18U);
 		return;

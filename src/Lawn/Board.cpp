@@ -2689,6 +2689,7 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
 		{
 			mZombies.DataArrayAlloc()->ZombieInitialize(theRow, ZombieType::ZOMBIE_BOBSLED, false, aZombie, theFromWave);
 		}
+		aZombie->ModBuffBobsled(); // MY MOD
 	}
 	return aZombie;
 }
@@ -2706,6 +2707,7 @@ void Board::RemoveAllZombies()
 			continue;
 		if (!aZombie->IsDeadOrDying())
 		{
+			aZombie->mModNoRevive = true;
 			aZombie->DieNoLoot();
 		}
 	}
@@ -2719,6 +2721,7 @@ void Board::RemoveZombiesForRepick()
 			continue;
 		if (!aZombie->IsDeadOrDying() && aZombie->mMindControlled && aZombie->mPosX > 720)
 		{
+			aZombie->mModNoRevive = true;
 			aZombie->DieNoLoot();
 		}
 	}
@@ -2732,6 +2735,7 @@ void Board::RemoveCutsceneZombies()
 			continue;
 		if (aZombie->mFromWave == Zombie::ZOMBIE_WAVE_CUTSCENE)
 		{
+			aZombie->mModNoRevive = true;
 			aZombie->DieNoLoot();
 		}
 	}

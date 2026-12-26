@@ -4433,8 +4433,8 @@ void Plant::DoSpecial()
 		mBoard->DoFwoosh(mRow);
 		mBoard->ShakeBoard(3, -4);
 
-		BurnRow(mRow);
 		mBoard->mIceTimer[mRow] = 20;
+		BurnRow(mRow);
 
 		Die();
 		break;

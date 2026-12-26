@@ -599,6 +599,24 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 		case ZombieType::ZOMBIE_PAIL:
 			aGimmick = "When damage knocks his bucket off, he lunges to the nearest plant ahead.\n\nDifficulty 1: no damage\nDifficulty 2: 300 damage\nDifficulty 3: kills it";
 			break;
+		case ZombieType::ZOMBIE_DANCER:
+			aGimmick = "Calls backup dancers on all eight sides.\n\nDifficulty 2: wears a cone\nDifficulty 3: bucket, or rarely a football helmet";
+			break;
+		case ZombieType::ZOMBIE_BACKUP_DANCER:
+			aGimmick = "May rise again, once.\n\nDifficulty 1: 10%\nDifficulty 2: 20%\nDifficulty 3: always";
+			break;
+		case ZombieType::ZOMBIE_SNORKEL:
+			aGimmick = "Eats twice as fast.\n\nDifficulty 2: wears a cone\nDifficulty 3: calls a pool ambush after 20 seconds";
+			break;
+		case ZombieType::ZOMBIE_ZAMBONI:
+			aGimmick = "Drives 1.2x faster.\n\nDifficulty 2: leaves a bobsled team if the ice remains\nDifficulty 3: and an Ice-shroom Zombie";
+			break;
+		case ZombieType::ZOMBIE_BOBSLED:
+			aGimmick = "The front rider wears a cone.\n\nDifficulty 2: the second rider shoots snow peas\nDifficulty 3: 20% chance of another team";
+			break;
+		case ZombieType::ZOMBIE_DOLPHIN_RIDER:
+			aGimmick = "Jumps over Tall-nuts.\n\nDifficulty 2: ignores empty Lily Pads\nDifficulty 3: jumps 2 tiles, but only 1 over a Tall-nut";
+			break;
 		case ZombieType::ZOMBIE_NEWSPAPER:
 			aGimmick = "Wears a cone.\n\nOn death he leaves a gravestone that crushes plants. If a grave is already there, a Buckethead rises.";
 			break;
