@@ -22,6 +22,7 @@ namespace
 	bool gNoCooldowns = false;
 	bool gZombieHp = false;
 	bool gPlantHp = false;
+	bool gTimers = false;
 	bool gWinNow = false;  // set by the "Complete level" button
 	int gSpeed = 1;
 	int gDifficulty = 1;
@@ -36,6 +37,7 @@ namespace
 		{ 0, "Complete level", nullptr },
 		{ 1, "Zombie HP", &gZombieHp },
 		{ 1, "Plant HP", &gPlantHp },
+		{ 1, "Timers", &gTimers },
 	};
 
 	bool gOpen = false;
@@ -116,6 +118,22 @@ namespace
 		g->DrawString(aText, x + 1, y + 1); // shadow so it's readable
 		g->SetColor(theColor);
 		g->DrawString(aText, x, y);
+	}
+
+	// One countdown line above a zombie or plant, in seconds (the game runs 100 ticks a second)
+	void DrawTimer(Graphics* g, const char* theName, int theTicks, const Rect& theObject, const Color& theColor, int& theLine)
+	{
+		if (theTicks <= 0)
+			return;
+
+		std::string aText = std::string(theName) + ": " + std::to_string(theTicks / 100) + "." + std::to_string(theTicks % 100 / 10) + "s";
+		int x = theObject.mX + theObject.mWidth / 2 - g->StringWidth(aText) / 2;
+		int y = theObject.mY - 4 - theLine * 13;
+		g->SetColor(Color(0, 0, 0));
+		g->DrawString(aText, x + 1, y + 1);
+		g->SetColor(theColor);
+		g->DrawString(aText, x, y);
+		theLine++;
 	}
 }
 
@@ -209,6 +227,44 @@ void ModMenuDraw(Board* theBoard, Graphics* g)
 				DrawHp(g, aPlant->mPlantHealth, aPlant->GetPlantRect(), Color(120, 255, 120));
 	}
 
+	if (isEnabled && gTimers)
+	{
+		const Color aAbility(255, 255, 255), aChill(140, 190, 255), aFrozen(120, 240, 255), aButter(255, 230, 120);
+		for (Zombie* aZombie : theBoard->mZombies)
+		{
+			if (aZombie->mDead || aZombie->IsDeadOrDying())
+				continue;
+
+			Rect aRect = aZombie->GetZombieRect();
+			// start above the health numbers, if those are on
+			int aLine = 0;
+			if (gZombieHp)
+				aLine = 1 + (aZombie->mHelmHealth + aZombie->mFlyingHealth > 0) + (aZombie->mShieldHealth > 0);
+			DrawTimer(g, "Ability", aZombie->mPhaseCounter, aRect, aAbility, aLine);
+			if (aZombie->mZombieType == ZombieType::ZOMBIE_DANCER || aZombie->mZombieType == ZombieType::ZOMBIE_CATAPULT)
+				DrawTimer(g, "Summon/Throw", aZombie->mSummonCounter, aRect, aAbility, aLine);
+			if (aZombie->mZombieType == ZombieType::ZOMBIE_SNORKEL && gDifficulty == 3 && aZombie->mTargetCol != 777)
+				DrawTimer(g, "Ambush", 2000 - aZombie->mZombieAge, aRect, aAbility, aLine);
+			DrawTimer(g, "Chill", aZombie->mChilledCounter, aRect, aChill, aLine);
+			DrawTimer(g, "Frozen", aZombie->mIceTrapCounter, aRect, aFrozen, aLine);
+			DrawTimer(g, "Butter", aZombie->mButteredCounter, aRect, aButter, aLine);
+		}
+
+		for (Plant* aPlant : theBoard->mPlants)
+		{
+			if (aPlant->mDead)
+				continue;
+
+			Rect aRect = aPlant->GetPlantRect();
+			int aLine = gPlantHp ? 1 : 0;
+			DrawTimer(g, "Ability", aPlant->mStateCountdown, aRect, aAbility, aLine);
+			DrawTimer(g, "Reload", aPlant->mLaunchCounter, aRect, aAbility, aLine);
+			DrawTimer(g, "Trigger", aPlant->mDoSpecialCountdown, aRect, aAbility, aLine);
+			DrawTimer(g, "Chill", aPlant->mModChilledCounter, aRect, aChill, aLine);
+			DrawTimer(g, "Frozen", aPlant->mModFrozenCounter, aRect, aFrozen, aLine);
+		}
+	}
+
 	if (!IsPlaying(theBoard))
 		return;
 
@@ -247,6 +303,7 @@ bool ModMenuEnabled(LawnApp* theApp)
 		theApp->RegistryReadBoolean("ModMenu", &gEnabled);
 		theApp->RegistryReadBoolean("ModZombieHp", &gZombieHp);
 		theApp->RegistryReadBoolean("ModPlantHp", &gPlantHp);
+		theApp->RegistryReadBoolean("ModTimers", &gTimers);
 		theApp->RegistryReadInteger("ModDifficulty", &gDifficulty);
 		gDifficulty = std::clamp(gDifficulty, 1, 3);
 		gSettingLoaded = true;
@@ -317,6 +374,7 @@ bool ModMenuMouseDown(Board* theBoard, int x, int y)
 				*aRow.mValue = !*aRow.mValue;
 				theBoard->mApp->RegistryWriteBoolean("ModZombieHp", gZombieHp);
 				theBoard->mApp->RegistryWriteBoolean("ModPlantHp", gPlantHp);
+				theBoard->mApp->RegistryWriteBoolean("ModTimers", gTimers);
 			}
 			else
 				gWinNow = true;

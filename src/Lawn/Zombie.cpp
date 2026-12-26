@@ -2811,8 +2811,8 @@ void Zombie::ModInitNewHead()
 			const char* aAnim = !aThree ? "anim_idle" : i == 0 ? "anim_head_idle1" : i == 1 ? "anim_head_idle2" : "anim_head_idle3";
 			aHeadReanim->PlayReanim(aAnim, ReanimLoopType::REANIM_LOOP, 0, 15.0f);
 			AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
-			float aX = !aThree ? 55.0f : i == 0 ? 75.0f : i == 1 ? 60.0f : 45.0f;
-			float aY = !aThree ? -10.0f : i == 1 ? -28.0f : -5.0f;
+			float aX = 55.0f;
+			float aY = !aThree ? -10.0f : -14.0f;
 			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, aX, aY, 0.2f, -0.75f, 0.75f);
 			if (i == 0)
 				mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
@@ -2843,7 +2843,7 @@ void Zombie::ModInitNewHead()
 		Reanimation* aTorch = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_TORCHWOOD);
 		aTorch->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
 		AttachEffect* aAttachEffect = AttachReanim(aDoor->mAttachmentID, aTorch, 0.0f, 0.0f);
-		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, -5.0f, 10.0f, 0.0f, 0.9f, 0.9f);
+		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, -18.0f, 28.0f, 0.0f, 0.9f, 0.9f);
 	}
 	mShieldMaxHealth = mShieldHealth;
 	mPhaseCounter = 150;
@@ -2867,14 +2867,23 @@ bool Zombie::ModHasTorch() const
 // Shooting and other actions for the three newer plant heads
 void Zombie::UpdateModHead()
 {
-	// the Torchwood lights every zombie pea in the lane
+	// zombie peas are changed as they pass through the Torchwood
 	if (ModHasTorch())
 	{
+		float aTorchX = mPosX + 15.0f;
+		int aMark = 100 + static_cast<int>(mBoard->ZombieGetID(this) & 0xFFFF); // so a thawed pea isn't lit again
 		for (Projectile* aProjectile : mBoard->mProjectiles)
 		{
 			if (!aProjectile->mDead && aProjectile->mRow == mRow && (aProjectile->mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA ||
-				aProjectile->mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA))
-				aProjectile->ModIgniteZombiePea();
+				aProjectile->mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA) &&
+				aProjectile->mHitTorchwoodGridX != aMark && aProjectile->mPosX <= aTorchX && aProjectile->mPosX > aTorchX - 3.4f)
+			{
+				aProjectile->mHitTorchwoodGridX = aMark;
+				if (aProjectile->mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_SNOWPEA)
+					aProjectile->ModThawZombiePea();
+				else
+					aProjectile->ModIgniteZombiePea();
+			}
 		}
 	}
 
@@ -2901,7 +2910,7 @@ void Zombie::UpdateModHead()
 			if (aRow < 0 || aRow >= MAX_GRID_SIZE_Y || mBoard->mPlantRow[aRow] == PlantRowType::PLANTROW_DIRT)
 				continue;
 
-			float aX = mPosX + 20.0f;
+			float aX = mPosX + 45.0f;
 			float aY = mBoard->GetPosYBasedOnRow(aX + 40.0f, aRow) + 25.0f - mAltitude;
 			Projectile* aProjectile = mBoard->AddProjectile(static_cast<int>(aX), static_cast<int>(aY),
 				Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PROJECTILE, aRow, 0), aRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
@@ -2925,13 +2934,16 @@ void Zombie::UpdateModHead()
 		aSprayed = true;
 		aPlant->mPlantHealth -= 20;
 		aPlant->mEatenFlashCountdown = 25;
-		mApp->AddPvzpParticle(aPlant->mX + 40, aPlant->mY + 40, mRenderOrder + 1, ParticleEffect::PARTICLE_PUFF_SPLAT);
 		if (aPlant->mPlantHealth <= 0)
 			aPlant->Die();
 	}
 	if (aSprayed)
 	{
 		mApp->PlayFoley(FoleyType::FOLEY_FUME);
+		PvzpParticleSystem* aCloud = mApp->AddPvzpParticle(mX + 25, mY + 30,
+			Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PARTICLE, mRow, 0), ParticleEffect::PARTICLE_FUMECLOUD);
+		if (aCloud)
+			aCloud->mModMirrorX = mX + 25.0f;
 		aHead->PlayReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, 24.0f);
 	}
 	else if (aHead->IsAnimPlaying("anim_shooting"))

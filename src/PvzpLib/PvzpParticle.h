@@ -360,6 +360,7 @@ public:
 	bool							mIsAttachment;
 	int32_t							mRenderOrder;
 	bool							mDontUpdate;
+	float							mModMirrorX = 0.0f; // MY MOD: draw flipped around this x (0 = off)
 
 public:
 	PvzpParticleSystem();

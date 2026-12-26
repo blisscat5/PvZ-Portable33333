@@ -259,6 +259,7 @@ void PvzpParticleSystem::PvzpParticleInitializeFromDef(float theX, float theY, i
 	mParticleDef = theDefinition;
 	mEffectType = theEffectType;
 	mRenderOrder = theRenderOrder;
+	mModMirrorX = 0.0f;
 
 	for (int i = 0; i < theDefinition->mEmitterDefCount; i++)
 	{
@@ -1020,6 +1021,13 @@ void RenderParticle(Graphics* g, PvzpParticle* theParticle, const Color& theColo
 			theParams->mParticleScale,
 			theParams->mParticleStretch * theParams->mParticleScale
 		);
+		float aMirrorX = aEmitter->mParticleSystem->mModMirrorX;
+		if (aMirrorX != 0.0f) // MY MOD
+		{
+			aTransform.m00 = -aTransform.m00;
+			aTransform.m01 = -aTransform.m01;
+			aTransform.m02 = 2.0f * (aMirrorX + g->mTransX) - aTransform.m02;
+		}
 		theTriangleGroup->AddTriangle(g, aImage, aTransform, g->mClipRect, theColor, aDrawMode, aSrcRect);
 		if (aEmitter->mExtraAdditiveDrawOverride)
 			theTriangleGroup->AddTriangle(g, aImage, aTransform, g->mClipRect, theColor, Graphics::DRAWMODE_ADDITIVE, aSrcRect);

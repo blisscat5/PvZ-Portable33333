@@ -1217,6 +1217,14 @@ Rect Projectile::GetProjectileRect()
 	}
 }
 
+// MY MOD: a zombie's snow pea passing a Torchwood turns back into a plain pea
+void Projectile::ModThawZombiePea()
+{
+	mProjectileType = ProjectileType::PROJECTILE_ZOMBIE_PEA;
+	AttachmentCrossFade(mAttachmentID, "FadeOut");
+	AttachmentDetach(mAttachmentID);
+}
+
 // MY MOD: a zombie's pea passing a zombie's Torchwood burns for double damage
 void Projectile::ModIgniteZombiePea()
 {
