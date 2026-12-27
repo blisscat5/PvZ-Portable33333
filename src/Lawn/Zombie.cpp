@@ -2805,17 +2805,29 @@ void Zombie::ModInitNewHead()
 		ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName(aTrack);
 		aTrackInstance->mImageOverride = IMAGE_BLANK;
 		bool aThree = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD;
-		for (int i = 0; i < (aThree ? 3 : 1); i++)
+		if (aThree)
+		{
+			Reanimation* aStalk = mApp->AddReanimation(0.0f, 0.0f, 0, aHeadType);
+			aStalk->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+			for (int i = 0; i < 3; i++)
+			{
+				const char* aAnim = i == 0 ? "anim_head_idle1" : i == 1 ? "anim_head_idle2" : "anim_head_idle3";
+				const char* aNeck = i == 0 ? "anim_head1" : i == 1 ? "anim_head2" : "anim_head3";
+				Reanimation* aHead = mApp->AddReanimation(0.0f, 0.0f, 0, aHeadType);
+				aHead->PlayReanim(aAnim, ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+				aHead->AttachToAnotherReanimation(aStalk, aNeck);
+			}
+			AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aStalk, 0.0f, 0.0f);
+			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 55.0f, -28.0f, 0.2f, -0.75f, 0.75f);
+			mSpecialHeadReanimID = mApp->ReanimationGetID(aStalk);
+		}
+		else
 		{
 			Reanimation* aHeadReanim = mApp->AddReanimation(0.0f, 0.0f, 0, aHeadType);
-			const char* aAnim = !aThree ? "anim_idle" : i == 0 ? "anim_head_idle1" : i == 1 ? "anim_head_idle2" : "anim_head_idle3";
-			aHeadReanim->PlayReanim(aAnim, ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+			aHeadReanim->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
 			AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aHeadReanim, 0.0f, 0.0f);
-			float aX = 55.0f;
-			float aY = !aThree ? -10.0f : -14.0f;
-			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, aX, aY, 0.2f, -0.75f, 0.75f);
-			if (i == 0)
-				mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
+			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 55.0f, -10.0f, 0.2f, -0.75f, 0.75f);
+			mSpecialHeadReanimID = mApp->ReanimationGetID(aHeadReanim);
 		}
 		aBodyReanim->mFrameBasePose = 0;
 	}
@@ -2870,7 +2882,7 @@ void Zombie::UpdateModHead()
 	// zombie peas are changed as they pass through the Torchwood
 	if (ModHasTorch())
 	{
-		float aTorchX = mPosX + 15.0f;
+		float aTorchX = mPosX + 35.0f;
 		int aMark = 100 + static_cast<int>(mBoard->ZombieGetID(this) & 0xFFFF); // so a thawed pea isn't lit again
 		for (Projectile* aProjectile : mBoard->mProjectiles)
 		{
@@ -2898,9 +2910,11 @@ void Zombie::UpdateModHead()
 		return;
 	}
 
-	if (mPhaseCounter > 0 || mMindControlled || mX > 800)
+	bool aRelease = mZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD && mPhaseCounter == 115 && aHead->IsAnimPlaying("anim_shooting");
+	if (mMindControlled || mX > 800 || IsImmobilizied() || (mPhaseCounter > 0 && !aRelease))
 		return;
-	mPhaseCounter = 150;
+	if (!aRelease)
+		mPhaseCounter = 150;
 
 	if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD)
 	{
@@ -2910,7 +2924,7 @@ void Zombie::UpdateModHead()
 			if (aRow < 0 || aRow >= MAX_GRID_SIZE_Y || mBoard->mPlantRow[aRow] == PlantRowType::PLANTROW_DIRT)
 				continue;
 
-			float aX = mPosX + 45.0f;
+			float aX = mPosX + 65.0f;
 			float aY = mBoard->GetPosYBasedOnRow(aX + 40.0f, aRow) + 25.0f - mAltitude;
 			Projectile* aProjectile = mBoard->AddProjectile(static_cast<int>(aX), static_cast<int>(aY),
 				Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PROJECTILE, aRow, 0), aRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
@@ -2932,18 +2946,23 @@ void Zombie::UpdateModHead()
 			continue;
 
 		aSprayed = true;
+		if (!aRelease)
+			continue;
 		aPlant->mPlantHealth -= 20;
 		aPlant->mEatenFlashCountdown = 25;
 		if (aPlant->mPlantHealth <= 0)
 			aPlant->Die();
 	}
-	if (aSprayed)
+	if (aRelease)
 	{
 		mApp->PlayFoley(FoleyType::FOLEY_FUME);
 		PvzpParticleSystem* aCloud = mApp->AddPvzpParticle(mX + 25, mY + 30,
 			Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PARTICLE, mRow, 0), ParticleEffect::PARTICLE_FUMECLOUD);
 		if (aCloud)
 			aCloud->mModMirrorX = mX + 25.0f;
+	}
+	else if (aSprayed)
+	{
 		aHead->PlayReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, 24.0f);
 	}
 	else if (aHead->IsAnimPlaying("anim_shooting"))
@@ -6633,6 +6652,21 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	if (mZombatarHeadReanimID != ReanimationID::REANIMATIONID_NULL)
 	{
 		aBodyReanim->DrawRenderGroup(g, RENDER_GROUP_ZOMBATAR_HEAD);
+	}
+
+	// MY MOD: the Umbrella Leaf's canopy goes over the body. Drawn again with everything
+	// below the neck clipped off, so the stem stays underneath.
+	if (mZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD && mHasHead && ModHeadTrack())
+	{
+		Reanimation* aLeaf = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
+		if (aLeaf)
+		{
+			SexyTransform2D aNeck;
+			aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex(ModHeadTrack()), aNeck);
+			Graphics aCanopy(*g);
+			aCanopy.ClipRect(-200, -200, 600, static_cast<int>(aNeck.m12) + 8 + 200);
+			aLeaf->Draw(&aCanopy);
+		}
 	}
 
 	// MY MOD: cone or bucket on zombies whose animation doesn't come with one
