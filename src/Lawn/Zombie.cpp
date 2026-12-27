@@ -347,7 +347,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 
 	case ZombieType::ZOMBIE_LADDER:
 		mBodyHealth = 500;
-		mShieldHealth = 500;
+		mShieldHealth = 500 * 20; // MY MOD: a far tougher ladder
 		mShieldType = ShieldType::SHIELDTYPE_LADDER;
 		mZombieAttackRect = Rect(10, 0, 50, 115);
 		if (IsOnBoard())
@@ -784,7 +784,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mZombieRect = Rect(700, 80, 90, 430);
 		mZombieAttackRect = Rect(0, 0, 0, 0);
 		aRenderLayer = RenderLayer::RENDER_LAYER_TOP;
-		mBodyHealth = mApp->IsAdventureMode() ? 40000 : 60000;
+		mBodyHealth = 50000 + 10000 * ModDifficulty(mApp); // MY MOD: 60000, 70000, 80000
 		if (IsOnBoard())
 		{
 			PlayZombieReanim("anim_enter", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 12.0f);
@@ -1392,6 +1392,10 @@ void Zombie::PickRandomSpeed()
 	if (mZombieType == ZombieType::ZOMBIE_DIGGER && (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING || ModDifficulty(mApp) >= 2))
 		mVelX *= 1.5f;
 
+	// MY MOD: from difficulty 2, carrying a ladder doubles the speed
+	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING && ModDifficulty(mApp) >= 2)
+		mVelX *= 2.0f;
+
 	UpdateAnimSpeed();
 }
 
@@ -1435,6 +1439,10 @@ void Zombie::BungeeLiftTarget()
 
 	aPlant->mOnBungeeState = PlantOnBungeeState::RISING_WITH_BUNGEE;
 	mApp->PlayFoley(FoleyType::FOLEY_FLOOP);
+
+	// MY MOD: on difficulty 3 a successful theft calls in the next Bungee
+	if (ModDifficulty(mApp) == 3 && !mApp->IsFinalBossLevel() && !mApp->IsIZombieLevel() && !mBoard->HasLevelAwardDropped())
+		mBoard->AddZombie(ZombieType::ZOMBIE_BUNGEE, mFromWave);
 
 	Reanimation* aPlantReanim = mApp->ReanimationTryToGet(aPlant->mBodyReanimID);
 	if (aPlantReanim)
@@ -1686,7 +1694,7 @@ void Zombie::UpdateZombiePogo()
 	mPhaseCounter = POGO_BOUNCE_TIME;
 }
 
-void Zombie::ZombieCatapultFire(Plant* thePlant)
+void Zombie::ZombieCatapultFire(Plant* thePlant, int theFlightTime)
 {
 	float aOriginX = mPosX + 113.0f;
 	float aOriginY = mPosY - 44.0f;
@@ -1712,9 +1720,9 @@ void Zombie::ZombieCatapultFire(Plant* thePlant)
 		aRangeX = 40.0f;
 	}
 	aProjectile->mMotionType = ProjectileMotion::MOTION_LOBBED;
-	aProjectile->mVelX = -aRangeX / 120.0f;
+	aProjectile->mVelX = -aRangeX / theFlightTime;
 	aProjectile->mVelY = 0.0f;
-	aProjectile->mVelZ = aRangeY / 120.0f - 7.0f;
+	aProjectile->mVelZ = aRangeY / theFlightTime - 7.0f * theFlightTime / 120.0f;
 	aProjectile->mAccZ = 0.115f;
 }
 
@@ -1756,6 +1764,8 @@ void Zombie::UpdateZombieCatapult()
 		{
 			Plant* aPlant = FindCatapultTarget();
 			ZombieCatapultFire(aPlant);
+			if (ModDifficulty(mApp) == 3)
+				ZombieCatapultFire(aPlant, 140); // MY MOD: a second ball, landing a moment later
 		}
 		if (aBodyReanim->mLoopCount > 0)
 		{
@@ -2366,6 +2376,13 @@ void Zombie::UpdateZombieGargantuar()
 					{
 						SquishAllInSquare(aPlant->mPlantCol, aPlant->mRow, ZombieAttackType::ATTACKTYPE_CHEW);
 					}
+
+					// MY MOD: difficulty 2 and up leaves a crater where something was crushed
+					if (ModDifficulty(mApp) >= 2 && aPlant->mSeedType != SeedType::SEED_SPIKEROCK &&
+						mBoard->mPlantRow[aPlant->mRow] != PlantRowType::PLANTROW_POOL && !mBoard->GetCraterAt(aPlant->mPlantCol, aPlant->mRow))
+					{
+						mBoard->AddACrater(aPlant->mPlantCol, aPlant->mRow)->mGridItemCounter = 18000;
+					}
 				}
 
 				if (mApp->IsScaryPotterLevel())
@@ -2534,7 +2551,7 @@ void Zombie::UpdateZombieGargantuar()
 	{
 		mZombiePhase = ZombiePhase::PHASE_GARGANTUAR_SMASHING;
 		mApp->PlayFoley(FoleyType::FOLEY_LOW_GROAN);
-		PlayZombieReanim("anim_smash", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 16.0f);
+		PlayZombieReanim("anim_smash", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 32.0f); // MY MOD: 2x as fast
 	}
 }
 
@@ -2553,6 +2570,15 @@ void Zombie::UpdateZombieImp()
 		{
 			mAltitude = 0.0f;
 			mZombiePhase = ZombiePhase::PHASE_IMP_LANDING;
+			// MY MOD: hurts what it lands on (25 on difficulty 1, 50 above)
+			Plant* aLandedOn = mMindControlled ? nullptr : FindPlantTarget(ZombieAttackType::ATTACKTYPE_CHEW);
+			if (aLandedOn)
+			{
+				aLandedOn->mPlantHealth -= ModDifficulty(mApp) == 1 ? 25 : 50;
+				aLandedOn->mEatenFlashCountdown = 25;
+				if (aLandedOn->mPlantHealth <= 0)
+					aLandedOn->Die();
+			}
 			PlayZombieReanim("anim_land", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 24.0f);
 		}
 	}
@@ -2818,7 +2844,7 @@ void Zombie::ModInitNewHead()
 				aHead->AttachToAnotherReanimation(aStalk, aNeck);
 			}
 			AttachEffect* aAttachEffect = AttachReanim(aTrackInstance->mAttachmentID, aStalk, 0.0f, 0.0f);
-			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 55.0f, -28.0f, 0.2f, -0.75f, 0.75f);
+			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 55.0f, -6.0f, 0.2f, -0.75f, 0.75f);
 			mSpecialHeadReanimID = mApp->ReanimationGetID(aStalk);
 		}
 		else
@@ -2911,8 +2937,28 @@ void Zombie::UpdateModHead()
 	}
 
 	bool aRelease = mZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD && mPhaseCounter == 115 && aHead->IsAnimPlaying("anim_shooting");
-	if (mMindControlled || mX > 800 || IsImmobilizied() || (mPhaseCounter > 0 && !aRelease))
+	// the Threepeater's heads wind up just before firing
+	bool aWindUp = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && mPhaseCounter == 35;
+	if (mMindControlled || mX > 800 || IsImmobilizied() || (mPhaseCounter > 0 && !aRelease && !aWindUp))
 		return;
+	if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD)
+	{
+		static const char* aNecks[3] = { "anim_head1", "anim_head2", "anim_head3" };
+		static const char* aIdle[3] = { "anim_head_idle1", "anim_head_idle2", "anim_head_idle3" };
+		static const char* aShoot[3] = { "anim_shooting1", "anim_shooting2", "anim_shooting3" };
+		for (int i = 0; i < 3; i++)
+		{
+			Reanimation* aThreeHead = FindReanimAttachment(aHead->GetTrackInstanceByName(aNecks[i])->mAttachmentID);
+			if (aThreeHead == nullptr)
+				continue;
+			if (aWindUp)
+				aThreeHead->PlayReanim(aShoot[i], ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
+			else
+				aThreeHead->PlayReanim(aIdle[i], ReanimLoopType::REANIM_LOOP, 20, 15.0f);
+		}
+		if (aWindUp)
+			return;
+	}
 	if (!aRelease)
 		mPhaseCounter = 150;
 
@@ -2924,7 +2970,7 @@ void Zombie::UpdateModHead()
 			if (aRow < 0 || aRow >= MAX_GRID_SIZE_Y || mBoard->mPlantRow[aRow] == PlantRowType::PLANTROW_DIRT)
 				continue;
 
-			float aX = mPosX + 65.0f;
+			float aX = mPosX + (ModHasTorch() ? 40.0f : 10.0f); // just behind the Torchwood, if any
 			float aY = mBoard->GetPosYBasedOnRow(aX + 40.0f, aRow) + 25.0f - mAltitude;
 			Projectile* aProjectile = mBoard->AddProjectile(static_cast<int>(aX), static_cast<int>(aY),
 				Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PROJECTILE, aRow, 0), aRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
@@ -5218,10 +5264,11 @@ void Zombie::UpdateClimbingLadder()
 		return;
 	}
 
-	mAltitude += 0.8f;
+	float aClimbBoost = ModDifficulty(mApp) == 3 ? 4.0f : 1.0f; // MY MOD
+	mAltitude += 0.8f * aClimbBoost;
 	if (mVelX < 0.5f)
 	{
-		mPosX -= 0.5f;
+		mPosX -= 0.5f * aClimbBoost;
 	}
 
 	float aTargetHeight = 90.0f;
@@ -6654,18 +6701,34 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		aBodyReanim->DrawRenderGroup(g, RENDER_GROUP_ZOMBATAR_HEAD);
 	}
 
-	// MY MOD: the Umbrella Leaf's canopy goes over the body. Drawn again with everything
-	// below the neck clipped off, so the stem stays underneath.
-	if (mZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD && mHasHead && ModHeadTrack())
+	// MY MOD: the Umbrella Leaf's canopy goes over the body. The big parts (the leaves) are
+	// drawn a second time, and the small ones (the stem) stay underneath.
+	if (mZombieType == ZombieType::ZOMBIE_UMBRELLA_HEAD && mHasHead)
 	{
 		Reanimation* aLeaf = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
 		if (aLeaf)
 		{
-			SexyTransform2D aNeck;
-			aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex(ModHeadTrack()), aNeck);
-			Graphics aCanopy(*g);
-			aCanopy.ClipRect(-200, -200, 600, static_cast<int>(aNeck.m12) + 8 + 200);
-			aLeaf->Draw(&aCanopy);
+			int aTrackCount = aLeaf->mDefinition->mTracks.count;
+			std::vector<int> aAreas(aTrackCount, 0);
+			std::vector<int> aGroups(aTrackCount);
+			int aBiggest = 0;
+			for (int i = 0; i < aTrackCount; i++)
+			{
+				ReanimatorTransform aTransform;
+				aLeaf->GetCurrentTransform(i, &aTransform);
+				if (aTransform.mImage)
+					aAreas[i] = aTransform.mImage->mWidth * aTransform.mImage->mHeight;
+				aBiggest = std::max(aBiggest, aAreas[i]);
+			}
+			for (int i = 0; i < aTrackCount; i++)
+			{
+				aGroups[i] = aLeaf->mTrackInstances[i].mRenderGroup;
+				if (aAreas[i] * 5 < aBiggest * 2) // under 40% of the biggest leaf
+					aLeaf->mTrackInstances[i].mRenderGroup = RENDER_GROUP_HIDDEN;
+			}
+			aLeaf->Draw(g);
+			for (int i = 0; i < aTrackCount; i++)
+				aLeaf->mTrackInstances[i].mRenderGroup = aGroups[i];
 		}
 	}
 
@@ -7837,6 +7900,10 @@ void Zombie::CheckIfPreyCaught()
 	if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
 	{
 		aTicksBetweenEats /= 2; // MY MOD: chews twice as fast
+	}
+	if (mZombieType == ZombieType::ZOMBIE_IMP && ModDifficulty(mApp) == 3)
+	{
+		aTicksBetweenEats /= 2; // MY MOD
 	}
 	if (mZombieAge % aTicksBetweenEats != 0)
 	{

@@ -312,7 +312,7 @@ public:
 	bool                            CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType);
 	void                            UpdateZombieCatapult();
 	Plant*                          FindCatapultTarget();
-	void                            ZombieCatapultFire(Plant* thePlant);
+	void                            ZombieCatapultFire(Plant* thePlant, int theFlightTime = 120);
 	void                            UpdateClimbingLadder();
 	void                            UpdateZombieGargantuar();
 	int                             GetBodyDamageIndex();

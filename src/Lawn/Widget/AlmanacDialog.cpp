@@ -622,6 +622,24 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 		case ZombieType::ZOMBIE_DOLPHIN_RIDER:
 			aGimmick = "Jumps over Tall-nuts.\n\nDifficulty 2: ignores empty Lily Pads\nDifficulty 3: jumps 2 tiles, but only 1 over a Tall-nut";
 			break;
+		case ZombieType::ZOMBIE_BUNGEE:
+			aGimmick = "Ambushes drop 2 more zombies.\n\nDifficulty 2: 20% chance of a zombotany\nDifficulty 3: steals again after each success";
+			break;
+		case ZombieType::ZOMBIE_LADDER:
+			aGimmick = "His ladder is 20x as tough.\n\nDifficulty 2: 2x speed with the ladder\nDifficulty 3: zombies climb 4x faster";
+			break;
+		case ZombieType::ZOMBIE_CATAPULT:
+			aGimmick = "Breaks Flower Pots in one hit.\n\nDifficulty 2: wears down Umbrella Leaf\nDifficulty 3: throws 2 balls";
+			break;
+		case ZombieType::ZOMBIE_GARGANTUAR:
+			aGimmick = "Crushes twice as fast.\n\nDifficulty 2: leaves craters\nDifficulty 3: 15% chance to be a giga";
+			break;
+		case ZombieType::ZOMBIE_IMP:
+			aGimmick = "Does 25 damage on landing.\n\nDifficulty 2: 50 damage\nDifficulty 3: eats twice as fast";
+			break;
+		case ZombieType::ZOMBIE_BOSS:
+			aGimmick = "Difficulty 1: 60000 health\nDifficulty 2: 70000\nDifficulty 3: 80000";
+			break;
 		case ZombieType::ZOMBIE_NEWSPAPER:
 			aGimmick = "Wears a cone.\n\nDifficulty 2: leaves a gravestone, or a Buckethead on an old one\nDifficulty 3: and his paper is twice as tough";
 			break;

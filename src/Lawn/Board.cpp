@@ -2562,12 +2562,8 @@ bool Board::RowCanHaveZombieType(int theRow, ZombieType theZombieType)
 	{
 		return false;
 	}
-	// MY MOD: on pool levels, Gargantuars always come through the water
-	if ((theZombieType == ZombieType::ZOMBIE_GARGANTUAR || theZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) && StageHasPool())
-	{
-		return mPlantRow[theRow] == PlantRowType::PLANTROW_POOL;
-	}
-	if (mPlantRow[theRow] == PlantRowType::PLANTROW_POOL && !Zombie::ZombieTypeCanGoInPool(theZombieType) && theZombieType != ZombieType::ZOMBIE_BALLOON)
+	if (mPlantRow[theRow] == PlantRowType::PLANTROW_POOL && !Zombie::ZombieTypeCanGoInPool(theZombieType) && theZombieType != ZombieType::ZOMBIE_BALLOON &&
+		theZombieType != ZombieType::ZOMBIE_GARGANTUAR && theZombieType != ZombieType::ZOMBIE_REDEYE_GARGANTUAR) // MY MOD: they wade
 	{
 		return false;
 	}
@@ -2686,6 +2682,10 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
 		if (mApp->IsAdventureMode() && mLevel == 40 && theFromWave >= 0)
 			ReportAchievement::GiveAchievement(mApp, Zombologist, true);
 	}
+
+	// MY MOD: on difficulty 3, a Gargantuar has a 15% chance to be a giga
+	if (theZombieType == ZombieType::ZOMBIE_GARGANTUAR && theFromWave >= 0 && ModDifficulty(mApp) == 3 && Rand(100) < 15)
+		theZombieType = ZombieType::ZOMBIE_REDEYE_GARGANTUAR;
 
 	bool aVariant = !Rand(5);
 	Zombie* aZombie = mZombies.DataArrayAlloc();
@@ -4916,6 +4916,9 @@ void Board::SpawnZombiesFromSky()
 		aZombiePoints = 7;
 	}
 
+	aCount += 2; // MY MOD: two more per ambush
+	aZombiePoints += 2;
+
 	BungeeDropGrid aBungeeDropGrid;
 	SetupBungeeDrop(&aBungeeDropGrid);
 	aCount = std::min(aCount, aBungeeDropGrid.mGridArrayCount);
@@ -4926,6 +4929,13 @@ void Board::SpawnZombiesFromSky()
 	for (int i = 0; i < aCount; i++)
 	{
 		ZombieType aZombieType = PickGraveRisingZombieType();
+		// MY MOD: from difficulty 2, a 20% chance of a zombotany instead
+		if (ModDifficulty(mApp) >= 2 && Rand(100) < 20)
+		{
+			static const ZombieType aSpecial[] = { ZOMBIE_PEA_HEAD, ZOMBIE_WALLNUT_HEAD, ZOMBIE_TALLNUT_HEAD, ZOMBIE_GATLING_HEAD,
+				ZOMBIE_SNOWPEA_HEAD, ZOMBIE_ICESHROOM_HEAD, ZOMBIE_THREEPEATER_HEAD, ZOMBIE_FUMESHROOM_HEAD, ZOMBIE_UMBRELLA_HEAD };
+			aZombieType = aSpecial[Rand(static_cast<int>(std::size(aSpecial)))];
+		}
 		BungeeDropZombie(&aBungeeDropGrid, aZombieType);
 		aZombiePoints -= GetZombieDefinition(aZombieType).mZombieValue;
 		aZombiePoints = std::max(aZombiePoints, 1);

@@ -19,6 +19,7 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "ModMenu.h" // MY MOD
 #include "Board.h"
 #include "Plant.h"
 #include "Zombie.h"
@@ -621,6 +622,13 @@ void Projectile::UpdateLobMotion()
 				int aRenderPosition = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_TOP, 0, 1);
 				mApp->AddPvzpParticle(mPosX + 20.0f, mPosY + 20.0f, aRenderPosition, ParticleEffect::PARTICLE_UMBRELLA_REFLECT);
 				Die();
+				// MY MOD: from difficulty 2 each basketball wears the Umbrella Leaf down
+				if (mProjectileType == ProjectileType::PROJECTILE_BASKETBALL && ModDifficulty(mApp) >= 2)
+				{
+					aUmbrellaPlant->mPlantHealth -= 5;
+					if (aUmbrellaPlant->mPlantHealth <= 0)
+						aUmbrellaPlant->Die();
+				}
 			}
 			else if (aUmbrellaPlant->mState != PlantState::STATE_UMBRELLA_TRIGGERED)
 			{
@@ -633,6 +641,14 @@ void Projectile::UpdateLobMotion()
 			aPlant->mPlantHealth -= GetProjectileDef().mDamage;
 			aPlant->mEatenFlashCountdown = std::max(aPlant->mEatenFlashCountdown, 25);
 			mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
+			if (mProjectileType == ProjectileType::PROJECTILE_BASKETBALL) // MY MOD
+			{
+				// a Flower Pot breaks in one hit
+				if (aPlant->mSeedType == SeedType::SEED_FLOWERPOT)
+					aPlant->mPlantHealth = 0;
+				if (aPlant->mPlantHealth <= 0)
+					aPlant->Die();
+			}
 			Die();
 		}
 	}
