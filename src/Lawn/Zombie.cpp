@@ -30,6 +30,7 @@
 #include "GridItem.h"
 #include "LawnMower.h"
 #include "Challenge.h"
+#include "../PvzpLib/ReanimAtlas.h"
 #include "ModMenu.h"
 #include "Projectile.h"
 #include "../LawnApp.h"
@@ -6716,7 +6717,12 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 			{
 				ReanimatorTransform aTransform;
 				aLeaf->GetCurrentTransform(i, &aTransform);
-				if (aTransform.mImage)
+				// the image is usually a small atlas handle rather than a real pointer
+				ReanimAtlas* aAtlas = aLeaf->mDefinition->mReanimAtlas;
+				ReanimAtlasImage* aPacked = aAtlas && aTransform.mImage ? aAtlas->GetEncodedReanimAtlas(aTransform.mImage) : nullptr;
+				if (aPacked)
+					aAreas[i] = aPacked->mWidth * aPacked->mHeight;
+				else if (reinterpret_cast<uintptr_t>(aTransform.mImage) > 1000)
 					aAreas[i] = aTransform.mImage->mWidth * aTransform.mImage->mHeight;
 				aBiggest = std::max(aBiggest, aAreas[i]);
 			}

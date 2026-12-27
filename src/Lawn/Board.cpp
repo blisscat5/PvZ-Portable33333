@@ -839,6 +839,26 @@ int Board::GetLevelRandSeed()
 	return aRndSeed;
 }
 
+// MY MOD: swaps the lawn under the testing mode. The caller clears the board first.
+void Board::ModSetArea(BackgroundType theBackground)
+{
+	if (PvzpParticleSystem* aSparkle = mApp->ParticleTryToGet(mPoolSparklyParticleID))
+		aSparkle->ParticleSystemDie();
+	mPoolSparklyParticleID = ParticleSystemID::PARTICLESYSTEMID_NULL;
+
+	mBackground = theBackground;
+	LoadBackgroundImages();
+
+	for (int y = 0; y < MAX_GRID_SIZE_Y; y++)
+	{
+		bool aWater = StageHasPool() && (y == 2 || y == 3);
+		bool aBare = !StageHasPool() && y == 5;
+		mPlantRow[y] = aWater ? PlantRowType::PLANTROW_POOL : aBare ? PlantRowType::PLANTROW_DIRT : PlantRowType::PLANTROW_NORMAL;
+		for (int x = 0; x < MAX_GRID_SIZE_X; x++)
+			mGridSquareType[x][y] = aWater ? GridSquareType::GRIDSQUARE_POOL : aBare ? GridSquareType::GRIDSQUARE_DIRT : GridSquareType::GRIDSQUARE_GRASS;
+	}
+}
+
 void Board::LoadBackgroundImages()
 {
 	mResourceGroups.Release();
@@ -8877,7 +8897,7 @@ bool Board::StageHasZombieWalkInFromRight()
 
 bool Board::StageHasFog()
 {
-	return !mApp->IsStormyNightLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mBackground == BackgroundType::BACKGROUND_4_FOG;
+	return !IsSandbox(mApp) && !mApp->IsStormyNightLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mBackground == BackgroundType::BACKGROUND_4_FOG;
 }
 
 bool Board::StageIsDayWithoutPool() {

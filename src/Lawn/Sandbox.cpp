@@ -37,6 +37,19 @@ namespace
 	const Rect kZombiesButton(118, 4, 120, 36);
 	const Rect kRemoveButton(241, 4, 110, 36);
 	const Rect kClearButton(354, 4, 100, 36);
+	const Rect kAreaButton(457, 4, 170, 36);
+
+	const BackgroundType kAreas[] = { BackgroundType::BACKGROUND_1_DAY, BackgroundType::BACKGROUND_2_NIGHT, BackgroundType::BACKGROUND_3_POOL,
+		BackgroundType::BACKGROUND_4_FOG, BackgroundType::BACKGROUND_5_ROOF, BackgroundType::BACKGROUND_6_BOSS };
+	const char* const kAreaNames[] = { "DAY", "NIGHT", "POOL", "NIGHT POOL", "ROOF", "NIGHT ROOF" };
+
+	int AreaIndex(const Board* theBoard)
+	{
+		for (int i = 0; i < 6; i++)
+			if (theBoard->mBackground == kAreas[i])
+				return i;
+		return 2;
+	}
 	const Rect kWindow(70, 45, 660, 550);
 
 	const int kPlantColumns = 8, kZombieColumns = 8;
@@ -154,6 +167,10 @@ namespace
 			if (PlantLayer(gSeed) != 0 && PlantLayer(gSeed) != 3 && !Plant::IsAquatic(gSeed) && !Plant::IsFlying(gSeed) &&
 				theBoard->IsPoolSquare(aCol + i, aRow) && !PlantAt(theBoard, aCol + i, aRow, 0))
 				theBoard->AddPlant(aCol + i, aRow, SeedType::SEED_LILYPAD);
+
+			if (PlantLayer(gSeed) != 0 && PlantLayer(gSeed) != 3 && !Plant::IsFlying(gSeed) && theBoard->StageHasRoof() &&
+				!PlantAt(theBoard, aCol + i, aRow, 0))
+				theBoard->AddPlant(aCol + i, aRow, SeedType::SEED_FLOWERPOT);
 		}
 
 		theBoard->AddPlant(aCol, aRow, gSeed);
@@ -163,7 +180,11 @@ namespace
 	{
 		if (y < LAWN_YMIN - 40)
 			return;
-		int aRow = std::clamp((y - LAWN_YMIN) / 85, 0, MAX_GRID_SIZE_Y - 1);
+		int aRow = theBoard->PixelToGridY(std::clamp(x, 40, 750), y);
+		if (aRow < 0)
+			aRow = y < LAWN_YMIN + 100 ? 0 : theBoard->StageHas6Rows() ? 5 : 4;
+		if (theBoard->mPlantRow[aRow] == PlantRowType::PLANTROW_DIRT)
+			aRow--;
 		bool isPool = theBoard->mPlantRow[aRow] == PlantRowType::PLANTROW_POOL;
 		ZombieType aType = gZombie == ZombieType::ZOMBIE_CACHED_HELMET ? ZombieType::ZOMBIE_NORMAL : gZombie;
 		Zombie::PreloadZombieResources(aType);
@@ -290,6 +311,7 @@ void SandboxDraw(Board* theBoard, Graphics* g)
 	ModDrawButton(g, kZombiesButton, "ZOMBIES", gPicker == Picker::ZOMBIES || gHeld == Held::ZOMBIE);
 	ModDrawButton(g, kRemoveButton, "REMOVE", gHeld == Held::REMOVE);
 	ModDrawButton(g, kClearButton, "CLEAR", false);
+	ModDrawButton(g, kAreaButton, kAreaNames[AreaIndex(theBoard)], false);
 
 	if (gPicker == Picker::CLOSED)
 		return;
@@ -356,6 +378,13 @@ bool SandboxMouseDown(Board* theBoard, int x, int y, int theClickCount)
 	{
 		SandboxReset();
 		ClearAll(theBoard);
+		return true;
+	}
+	if (kAreaButton.Contains(x, y)) // each click moves to the next area, with an empty lawn
+	{
+		SandboxReset();
+		ClearAll(theBoard);
+		theBoard->ModSetArea(kAreas[(AreaIndex(theBoard) + 1) % 6]);
 		return true;
 	}
 

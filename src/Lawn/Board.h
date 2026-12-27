@@ -373,6 +373,7 @@ public:
 	static bool						CanZombieSpawnOnLevel(ZombieType theZombieType, int theLevel);
 	bool							IsZombieWaveDistributionOk();
 	void							PickBackground();
+	void							ModSetArea(BackgroundType theBackground);
 	void							InitZombieWaves();
 	void							InitSurvivalStage();
 	static int			MakeRenderOrder(RenderLayer theRenderLayer, int theRow, int theLayerOffset);
