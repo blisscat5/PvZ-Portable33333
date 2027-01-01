@@ -35,10 +35,12 @@
 constexpr const int IMITATER_DIALOG_WIDTH = 500;
 constexpr const int IMITATER_DIALOG_HEIGHT = 600;
 
-ImitaterDialog::ImitaterDialog() :
-	LawnDialog(gLawnApp, Dialogs::DIALOG_IMITATER, true, "[CHOOSE_SEED_TO_COPY]", "", "[DIALOG_BUTTON_OK]", Dialog::BUTTONS_YES_NO)
+ImitaterDialog::ImitaterDialog(bool theSuper) :
+	LawnDialog(gLawnApp, Dialogs::DIALOG_IMITATER, true, theSuper ? "Power Up a Plant" : "[CHOOSE_SEED_TO_COPY]", "", "[DIALOG_BUTTON_OK]", Dialog::BUTTONS_YES_NO)
 {
-	CalcSize(IMITATER_DIALOG_WIDTH - mWidth, IMITATER_DIALOG_HEIGHT - mHeight);
+	mModSuper = theSuper;
+	// upgrade plants need two more columns
+	CalcSize((theSuper ? IMITATER_DIALOG_WIDTH + 120 : IMITATER_DIALOG_WIDTH) - mWidth, IMITATER_DIALOG_HEIGHT - mHeight);
 	mToolTip = std::make_unique<ToolTipWidget>();
 	mClip = false;
 	mToolTipSeed = SeedType::SEED_NONE;
@@ -50,9 +52,14 @@ ImitaterDialog::ImitaterDialog() :
 
 ImitaterDialog::~ImitaterDialog() = default;
 
+SeedType ImitaterDialog::ModPickerEnd() const
+{
+	return mModSuper ? SeedType::SEED_IMITATER : SeedType::SEED_GATLINGPEA;
+}
+
 SeedType ImitaterDialog::SeedHitTest(int x, int y)
 {
-	for (SeedType aSeedType = (SeedType)0; aSeedType < SeedType::SEED_GATLINGPEA; aSeedType = (SeedType)(aSeedType + 1))
+	for (SeedType aSeedType = (SeedType)0; aSeedType < ModPickerEnd(); aSeedType = (SeedType)(aSeedType + 1))
 	{
 		if (mApp->HasSeedType(aSeedType))
 		{
@@ -89,22 +96,23 @@ void ImitaterDialog::Update()
 
 void ImitaterDialog::GetSeedPosition(int theIndex, int& x, int& y)
 {
-	x = (theIndex % 8) * (SEED_PACKET_WIDTH + 1) + mWidth / 2 - 210;
-	y = (theIndex / 8) * (SEED_PACKET_HEIGHT + 1) + 112;
+	int aColumns = mModSuper ? 10 : 8;
+	x = (theIndex % aColumns) * (SEED_PACKET_WIDTH + 1) + mWidth / 2 - (mModSuper ? 260 : 210);
+	y = (theIndex / aColumns) * (SEED_PACKET_HEIGHT + 1) + 112;
 }
 
 void ImitaterDialog::Draw(Graphics* g)
 {
 	LawnDialog::Draw(g);
 	g->SetLinearBlend(true);
-	for (SeedType aSeedType = (SeedType)0; aSeedType < SeedType::SEED_GATLINGPEA; aSeedType = (SeedType)(aSeedType + 1))
+	for (SeedType aSeedType = (SeedType)0; aSeedType < ModPickerEnd(); aSeedType = (SeedType)(aSeedType + 1))
 	{
 		if (mApp->HasSeedType(aSeedType))
 		{
 			int aSeedX, aSeedY;
 			GetSeedPosition(aSeedType, aSeedX, aSeedY);
 			bool aGrayed = (aSeedType == SEED_DOOMCOB || mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType)) || mApp->mSeedChooserScreen->SeedNotRecommendedToPick(aSeedType);
-			DrawSeedPacket(g, aSeedX, aSeedY, SeedType::SEED_IMITATER, aSeedType, 0, aGrayed ? 115 : 255, true, false);
+			DrawSeedPacket(g, aSeedX, aSeedY, mModSuper ? aSeedType : SeedType::SEED_IMITATER, mModSuper ? SeedType::SEED_MOD_SUPER : aSeedType, 0, aGrayed ? 115 : 255, true, false);
 		}
 	}
 	mToolTip->Draw(g);
@@ -146,7 +154,7 @@ void ImitaterDialog::ShowToolTip()
 		{
 			mToolTip->SetWarningText("");
 		}
-		mToolTip->SetTitle(Plant::GetNameString(SeedType::SEED_IMITATER, aSeedType));
+		mToolTip->SetTitle(mModSuper ? Plant::GetNameString(aSeedType) : Plant::GetNameString(SeedType::SEED_IMITATER, aSeedType));
 		mToolTip->SetLabel(Plant::GetToolTip(aSeedType));
 
 		int aSeedX, aSeedY;
@@ -172,11 +180,13 @@ void ImitaterDialog::MouseDown(int x, int y, int theClickCount)
 		SeedChooserScreen* aSeedChooser = mApp->mSeedChooserScreen.get();
 		if (!(aSeedType == SEED_DOOMCOB || aSeedChooser->SeedNotAllowedToPick(aSeedType)))
 		{
-			ChosenSeed& aImitater = aSeedChooser->mChosenSeeds[SeedType::SEED_IMITATER];
+			int aSlot = mModSuper ? SUPER_SLOT : static_cast<int>(SeedType::SEED_IMITATER);
+			ChosenSeed& aImitater = aSeedChooser->mChosenSeeds[aSlot];
 			aImitater.mSeedState = ChosenSeedState::SEED_IN_CHOOSER;
-			aImitater.mImitaterType = aSeedType;
-			aImitater.mX = aSeedChooser->mImitaterButton->mX;
-			aImitater.mY = aSeedChooser->mImitaterButton->mY;
+			if (mModSuper)
+				aImitater.mSeedType = aSeedType;
+			aImitater.mImitaterType = mModSuper ? SeedType::SEED_MOD_SUPER : aSeedType;
+			aSeedChooser->GetSeedPositionInChooser(aSlot, aImitater.mX, aImitater.mY);
 			aSeedChooser->ClickedSeedInChooser(aImitater);
 			aSeedChooser->UpdateImitaterButton();
 			mApp->KillDialog(mId);

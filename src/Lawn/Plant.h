@@ -193,6 +193,7 @@ public:
 	void                    ModFreeze(int theFrozenTime, int theChillTime);
 	void                    ModChill(int theTime);
 	void                    ModSlowAnim();
+	bool                    ModIsSuperDefender() const;
 	void                    ModHoldAnim(bool theRemember);
 	int32_t                 mLaunchRate;
 	Rect                    mPlantRect;

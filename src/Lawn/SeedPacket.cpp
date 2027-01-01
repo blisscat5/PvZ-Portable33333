@@ -307,6 +307,13 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		g->SetColorizeImages(true);
 	}
 
+	if (theImitaterType == SeedType::SEED_MOD_SUPER) // MY MOD: red
+	{
+		int aShade = theGrayness != 255 ? theGrayness : thePercentDark > 0 ? 128 : 255;
+		g->SetColor(Color(aShade, aShade * 90 / 255, aShade * 90 / 255));
+		g->SetColorizeImages(true);
+	}
+
 	int aPacketBackground =
 		theSeedType == SeedType::SEED_IMITATER ? 0 :
 		Plant::IsUpgrade(aSeedType) ? 1 :

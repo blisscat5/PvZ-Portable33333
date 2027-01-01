@@ -33,7 +33,9 @@ public:
 	SeedType                mToolTipSeed;
 
 public:
-	ImitaterDialog();
+	explicit ImitaterDialog(bool theSuper = false);
+	bool                    mModSuper; // MY MOD: opened by the red Imitater
+	SeedType                ModPickerEnd() const;
 	~ImitaterDialog() override;
 
 	SeedType                SeedHitTest(int x, int y);

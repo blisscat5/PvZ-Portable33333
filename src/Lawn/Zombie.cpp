@@ -6732,9 +6732,29 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 				if (aAreas[i] * 5 < aBiggest * 2) // under 40% of the biggest leaf
 					aLeaf->mTrackInstances[i].mRenderGroup = RENDER_GROUP_HIDDEN;
 			}
-			aLeaf->Draw(g);
+			bool aInWater = theDrawPos.mClipHeight > CLIP_HEIGHT_LIMIT;
+			Graphics aCanopy(*g);
+			if (aInWater) // no top edge, but the water still hides what is below it
+			{
+				float aWaterLine = theDrawPos.mImageOffsetY + theDrawPos.mBodyY - 78.0f + 120.0f - theDrawPos.mClipHeight + 71.0f;
+				aCanopy.SetClipRect(theDrawPos.mImageOffsetX - 300.0f, aWaterLine - 600.0f, 800, 600);
+			}
+			aLeaf->Draw(&aCanopy);
 			for (int i = 0; i < aTrackCount; i++)
 				aLeaf->mTrackInstances[i].mRenderGroup = aGroups[i];
+
+			if (aInWater && aBodyReanim->TrackExists("Zombie_duckytube"))
+			{
+				constexpr int TUBE_ONLY_GROUP = 99;
+				int aTube = aBodyReanim->FindTrackIndex("Zombie_duckytube");
+				int aOldGroup = aBodyReanim->mTrackInstances[aTube].mRenderGroup;
+				if (aOldGroup != RENDER_GROUP_HIDDEN)
+				{
+					aBodyReanim->mTrackInstances[aTube].mRenderGroup = TUBE_ONLY_GROUP;
+					aBodyReanim->DrawRenderGroup(g, TUBE_ONLY_GROUP);
+					aBodyReanim->mTrackInstances[aTube].mRenderGroup = aOldGroup;
+				}
+			}
 		}
 	}
 

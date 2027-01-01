@@ -492,6 +492,8 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	{
 		mPlantHealth *= 2;
 	}
+	if (ModIsSuperDefender()) // MY MOD
+		mPlantHealth *= 12;
 	mPlantMaxHealth = mPlantHealth;
 
 	if (mSeedType != SeedType::SEED_FLOWERPOT && IsOnBoard())
@@ -2880,6 +2882,13 @@ void Plant::UpdateReanim()
 	aBodyReanim->OverrideScale(aScaleX, aScaleY);
 }
 
+// MY MOD: the defensive plants, when picked with the red Imitater
+bool Plant::ModIsSuperDefender() const
+{
+	return mImitaterType == SeedType::SEED_MOD_SUPER && (mSeedType == SeedType::SEED_WALLNUT || mSeedType == SeedType::SEED_TALLNUT ||
+		mSeedType == SeedType::SEED_PUMPKINSHELL || mSeedType == SeedType::SEED_GARLIC);
+}
+
 void Plant::Update()
 {
 	bool doUpdate = false;
@@ -2894,6 +2903,10 @@ void Plant::Update()
 
 	if (doUpdate)
 	{
+		// MY MOD: 500 health a second (5 every tick)
+		if (IsOnBoard() && !mDead && ModIsSuperDefender() && mPlantHealth > 0)
+			mPlantHealth = std::min(mPlantHealth + 5, mPlantMaxHealth);
+
 		// MY MOD: frozen plants stop completely, chilled plants work at half speed
 		if (mModFrozenCounter > 0 && !mSquished && mState != PlantState::STATE_DOINGSPECIAL)
 		{
@@ -5092,6 +5105,13 @@ const PlantDefinition& GetPlantDefinition(SeedType theSeedType)
 
 int Plant::GetCost(SeedType theSeedType, SeedType theImitaterType)
 {
+	// MY MOD: a powered-up plant costs 10x (free ones cost 100)
+	if (theImitaterType == SeedType::SEED_MOD_SUPER)
+	{
+		int aBase = GetCost(theSeedType, SeedType::SEED_NONE);
+		return aBase == 0 ? 100 : aBase * 10;
+	}
+
 	if (gLawnApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED || gLawnApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST)
 	{
 		if (theSeedType == SeedType::SEED_REPEATER)

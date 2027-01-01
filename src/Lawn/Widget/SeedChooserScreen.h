@@ -37,6 +37,10 @@ namespace Sexy
 class MTRand;
 }
 
+// MY MOD: one more chooser slot, after the normal ones, for the red Imitater's pick
+constexpr int SUPER_SLOT = NUM_SEEDS_IN_CHOOSER;
+constexpr int NUM_CHOOSER_SLOTS = NUM_SEEDS_IN_CHOOSER + 1;
+
 class ChosenSeed
 {
 public:
@@ -68,7 +72,8 @@ private:
 		SeedChooserScreen_Almanac = 103,
 		SeedChooserScreen_Menu = 104,
 		SeedChooserScreen_Store = 105,
-		SeedChooserScreen_Imitater = 106
+		SeedChooserScreen_Imitater = 106,
+		SeedChooserScreen_SuperImitater = 107
 	};
 
 public:
@@ -79,6 +84,7 @@ public:
 	std::unique_ptr<GameButton> mAlmanacButton;
 	std::unique_ptr<GameButton> mMenuButton;
 	std::unique_ptr<GameButton> mImitaterButton;
+	std::unique_ptr<GameButton> mSuperButton; // MY MOD: the red Imitater
 	ChosenSeed              mChosenSeeds[NUM_SEED_TYPES];
 	LawnApp*                mApp;
 	Board*                  mBoard;
@@ -100,6 +106,7 @@ public:
 	static int   PickFromWeightedArrayUsingSpecialRandSeed(PvzpWeightedArray* theArray, int theCount, MTRand& theLevelRNG);
 	void                    CrazyDavePickSeeds();
 	bool                    Has7Rows();
+	bool                    ModSlotUsable(int theSlot);
 	void                    GetSeedPositionInChooser(int theIndex, int& x, int& y);
 	void         GetSeedPositionInBank(int theIndex, int& x, int& y);
 	unsigned int SeedNotRecommendedToPick(SeedType theSeedType);

@@ -1120,7 +1120,8 @@ enum SeedType : int32_t
 	SEED_ZOMBIE_GARGANTUAR,
 	SEED_ZOMBIE_IMP,
 	NUM_SEEDS_IN_CHOOSER = 49,
-	SEED_NONE = -1
+	SEED_NONE = -1,
+	SEED_MOD_SUPER = 1000 // MY MOD: in the Imitater slot of a packet or plant, marks a powered-up one
 };
 enum ShieldType : int32_t
 {
