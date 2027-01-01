@@ -17,6 +17,8 @@ SeedType ModSeedAtRank(int theRank);
 void ModDrawDoomCob(Sexy::Graphics* g, float theX, float theY, float theScaleX, float theScaleY);
 // the twice-size picture shown while you are holding it; theX, theY is the tile corner
 void ModDrawDoomCobHeld(Sexy::Graphics* g, float theX, float theY);
+// a screen-wide chill that stays for theTicks, reaching zombies that arrive later
+void ModStartLongChill(Board* theBoard, int theGridX, int theGridY, int theTicks);
 void ModStartDoomCob(Board* theBoard, int theGridX, int theGridY);
 void ModUpdateDoomCob(GridItem* theItem);
 void ModDrawDoomCobItem(Sexy::Graphics* g, GridItem* theItem);

@@ -141,6 +141,25 @@ void ModStartDoomCob(Board* theBoard, int theGridX, int theGridY)
 	theBoard->mApp->PlayFoley(FoleyType::FOLEY_COB_LAUNCH);
 }
 
+void ModStartLongChill(Board* theBoard, int theGridX, int theGridY, int theTicks)
+{
+	GridItem* aItem = theBoard->mGridItems.DataArrayAlloc();
+	aItem->mGridItemType = GridItemType::GRIDITEM_DOOMCOB;
+	aItem->mGridItemState = GridItemState::GRIDITEM_STATE_DOOMCOB_CHILL;
+	aItem->mGridX = theGridX;
+	aItem->mGridY = theGridY;
+	aItem->mGridItemCounter = theTicks;
+	aItem->mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_TOP, 0, 0);
+	for (Zombie* aZombie : theBoard->mZombies)
+	{
+		if (!aZombie->mDead && aZombie->CanBeChilled() && aZombie->mChilledCounter < theTicks)
+		{
+			aZombie->mChilledCounter = theTicks;
+			aZombie->UpdateAnimSpeed();
+		}
+	}
+}
+
 // The same item falls (state NORMAL), strikes, then stays on as the invisible lingering chill
 void ModUpdateDoomCob(GridItem* theItem)
 {

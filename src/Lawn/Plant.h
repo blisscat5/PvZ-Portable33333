@@ -193,7 +193,12 @@ public:
 	void                    ModFreeze(int theFrozenTime, int theChillTime);
 	void                    ModChill(int theTime);
 	void                    ModSlowAnim();
+	bool                    ModIsRed() const { return mImitaterType == SeedType::SEED_MOD_SUPER; }
 	bool                    ModIsSuperDefender() const;
+	bool                    ModIsAttacker() const;
+	int                     ModAttackSpeed() const;
+	void                    ModUpdateRed();
+	void                    ModHealNearby();
 	void                    ModHoldAnim(bool theRemember);
 	int32_t                 mLaunchRate;
 	Rect                    mPlantRect;

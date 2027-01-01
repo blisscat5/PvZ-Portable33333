@@ -602,7 +602,7 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 			aGimmick = "Gives football helmets to basics, Coneheads, then Bucketheads, or calls a Helmet zombie.\n\nDifficulty 1: every 15s\nDifficulty 2: every 10s\nDifficulty 3: and a second Football after 25s";
 			break;
 		case ZombieType::ZOMBIE_PAIL:
-			aGimmick = "When damage knocks his bucket off, he lunges to the nearest plant ahead.\n\nDifficulty 1: no damage\nDifficulty 2: 300 damage\nDifficulty 3: kills it";
+			aGimmick = "When damage knocks his bucket off, he lunges to the nearest plant ahead.\n\nDifficulty 1: no damage\nDifficulty 2: 300 damage\nDifficulty 3: 8000 damage";
 			break;
 		case ZombieType::ZOMBIE_DANCER:
 			aGimmick = "Calls backup dancers on all eight sides.\n\nDifficulty 2: wears a cone\nDifficulty 3: bucket, or rarely a football helmet";

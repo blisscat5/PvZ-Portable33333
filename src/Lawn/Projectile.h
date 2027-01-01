@@ -74,6 +74,7 @@ public:
 	int32_t                 mCobTargetRow;
 	ZombieID                mTargetZombieID;
 	int32_t                 mLastPortalX;
+	bool                    mModRed = false; // MY MOD: fired by a red plant, double damage
 
 public:
 	Projectile();

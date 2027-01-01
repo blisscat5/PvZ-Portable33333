@@ -74,6 +74,7 @@ Projectile::~Projectile()
 
 void Projectile::ProjectileInitialize(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType)
 {
+	mModRed = false; // MY MOD
 	int aGridX = mBoard->PixelToGridXKeepOnBoard(theX, theY);
 	mProjectileType = theProjectileType;
 	mPosX = theX;
@@ -489,8 +490,8 @@ void Projectile::DoSplashDamage(Zombie* theZombie)
 		}
 	}
 
-	int aOriginalDamage = aProjectileDef.mDamage;
-	int aSplashDamage = aProjectileDef.mDamage / 3;
+	int aOriginalDamage = aProjectileDef.mDamage * (mModRed ? 2 : 1); // MY MOD
+	int aSplashDamage = aOriginalDamage / 3;
 	int aMaxSplashDamageAmount = aOriginalDamage * 7;
 	if (mProjectileType == ProjectileType::PROJECTILE_FIREBALL)
 	{
@@ -868,7 +869,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 	else if (theZombie)
 	{
 		unsigned int aDamageFlags = GetDamageFlags(theZombie);
-		int aDamage = GetProjectileDef().mDamage;
+		int aDamage = GetProjectileDef().mDamage * (mModRed ? 2 : 1);
 		if (mMotionType == ProjectileMotion::MOTION_LOBBED)
 			aDamage = theZombie->ModLobbedDamage(aDamage); // MY MOD
 		theZombie->TakeDamage(aDamage, aDamageFlags);

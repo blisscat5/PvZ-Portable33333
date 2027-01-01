@@ -258,7 +258,13 @@ void ModMenuDraw(Board* theBoard, Graphics* g)
 			Rect aRect = aPlant->GetPlantRect();
 			int aLine = gPlantHp ? 1 : 0;
 			DrawTimer(g, "Ability", aPlant->mStateCountdown, aRect, aAbility, aLine);
-			DrawTimer(g, "Reload", aPlant->mLaunchCounter, aRect, aAbility, aLine);
+			// red nuts and Planterns count up to their next heal instead
+			if (aPlant->ModIsSuperDefender())
+				DrawTimer(g, "Heal", 1000 - aPlant->mLaunchCounter, aRect, aAbility, aLine);
+			else if (aPlant->ModIsRed() && aPlant->mSeedType == SeedType::SEED_PLANTERN)
+				DrawTimer(g, "Heal", 400 - aPlant->mLaunchCounter, aRect, aAbility, aLine);
+			else if (aPlant->mLaunchRate > 0)
+				DrawTimer(g, "Reload", aPlant->mLaunchCounter, aRect, aAbility, aLine);
 			DrawTimer(g, "Trigger", aPlant->mDoSpecialCountdown, aRect, aAbility, aLine);
 			DrawTimer(g, "Chill", aPlant->mModChilledCounter, aRect, aChill, aLine);
 			DrawTimer(g, "Frozen", aPlant->mModFrozenCounter, aRect, aFrozen, aLine);

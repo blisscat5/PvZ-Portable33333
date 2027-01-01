@@ -364,6 +364,8 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 		{
 			aBodyReanim->SetFramesForLayer("anim_land");
 			aBodyReanim->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
+			if (ModIsRed()) // MY MOD
+				aBodyReanim->mAnimRate *= 6.0f;
 
 			mState = PlantState::STATE_GRAVEBUSTER_LANDING;
 			mApp->PlayFoley(FoleyType::FOLEY_GRAVEBUSTERCHOMP);
@@ -492,8 +494,19 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	{
 		mPlantHealth *= 2;
 	}
-	if (ModIsSuperDefender()) // MY MOD
-		mPlantHealth *= 12;
+	if (ModIsRed()) // MY MOD
+	{
+		if (ModIsSuperDefender())
+			mPlantHealth *= 12;
+		else if (mSeedType == SeedType::SEED_GARLIC)
+			mPlantHealth *= 6;
+		else if (mSeedType == SeedType::SEED_GRAVEBUSTER)
+			mPlantHealth *= 30;
+		else if (mSeedType == SeedType::SEED_PLANTERN)
+			mPlantHealth = 900;
+		else if (mSeedType == SeedType::SEED_BLOVER)
+			mPlantHealth = 6000;
+	}
 	mPlantMaxHealth = mPlantHealth;
 
 	if (mSeedType != SeedType::SEED_FLOWERPOT && IsOnBoard())
@@ -677,6 +690,8 @@ bool Plant::IsSpiky()
 
 void Plant::DoRowAreaDamage(int theDamage, unsigned int theDamageFlags)
 {
+	if (ModIsRed()) // MY MOD
+		theDamage *= 2;
 	int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
 	Rect aAttackRect = GetPlantAttackRect(PlantWeapon::WEAPON_PRIMARY);
 
@@ -741,6 +756,7 @@ bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
 		return false;
 
 	EndBlink();
+	float aRate = static_cast<float>(ModAttackSpeed()); // MY MOD
 	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
 	Reanimation* aHeadReanim = mApp->ReanimationTryToGet(mHeadReanimID);
 
@@ -749,7 +765,7 @@ bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
 		Reanimation* aHeadReanim2 = mApp->ReanimationGet(mHeadReanimID2);
 		aHeadReanim2->StartBlend(20);
 		aHeadReanim2->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-		aHeadReanim2->mAnimRate = 35.0f;
+		aHeadReanim2->mAnimRate = 35.0f * aRate;
 		aHeadReanim2->SetFramesForLayer("anim_splitpea_shooting");
 		mShootingCounter = 26;
 	}
@@ -757,39 +773,39 @@ bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
 	{
 		aHeadReanim->StartBlend(20);
 		aHeadReanim->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-		aHeadReanim->mAnimRate = 35.0f;
+		aHeadReanim->mAnimRate = 35.0f * aRate;
 		aHeadReanim->SetFramesForLayer("anim_shooting");
 
 		mShootingCounter = 35;
 		if (mSeedType == SeedType::SEED_REPEATER || mSeedType == SeedType::SEED_SPLITPEA || mSeedType == SeedType::SEED_LEFTPEATER)
 		{
-			aHeadReanim->mAnimRate = 45.0f;
+			aHeadReanim->mAnimRate = 45.0f * aRate;
 			mShootingCounter = 26;
 		}
 		else if (mSeedType == SeedType::SEED_GATLINGPEA)
 		{
-			aHeadReanim->mAnimRate = 38.0f;
+			aHeadReanim->mAnimRate = 38.0f * aRate;
 			mShootingCounter = 100;
 		}
 	}
 	else if (mState == PlantState::STATE_CACTUS_HIGH)
 	{
-		PlayBodyReanim("anim_shootinghigh", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 35.0f);
+		PlayBodyReanim("anim_shootinghigh", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 35.0f * aRate);
 		mShootingCounter = 23;
 	}
 	else if (mSeedType == SeedType::SEED_GLOOMSHROOM)
 	{
-		PlayBodyReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 14.0f);
+		PlayBodyReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 14.0f * aRate);
 		mShootingCounter = 200;
 	}
 	else if (mSeedType == SeedType::SEED_CATTAIL)
 	{
-		PlayBodyReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 30.0f);
+		PlayBodyReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 30.0f * aRate);
 		mShootingCounter = 50;
 	}
 	else if (aBodyReanim && aBodyReanim->TrackExists("anim_shooting"))
 	{
-		PlayBodyReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 35.0f);
+		PlayBodyReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 35.0f * aRate);
 
 		switch (mSeedType)
 		{
@@ -839,20 +855,20 @@ void Plant::LaunchThreepeater()
 		{
 			aHeadReanim1->StartBlend(10);
 			aHeadReanim1->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-			aHeadReanim1->mAnimRate = 20.0f;
+			aHeadReanim1->mAnimRate = 20.0f * ModAttackSpeed();
 			aHeadReanim1->SetFramesForLayer("anim_shooting1");
 		}
 
 		aHeadReanim2->StartBlend(10);
 		aHeadReanim2->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-		aHeadReanim2->mAnimRate = 20.0f;
+		aHeadReanim2->mAnimRate = 20.0f * ModAttackSpeed();
 		aHeadReanim2->SetFramesForLayer("anim_shooting2");
 
 		if (mBoard->RowCanHaveZombies(rowAbove))
 		{
 			aHeadReanim3->StartBlend(10);
 			aHeadReanim3->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-			aHeadReanim3->mAnimRate = 20.0f;
+			aHeadReanim3->mAnimRate = 20.0f * ModAttackSpeed();
 			aHeadReanim3->SetFramesForLayer("anim_shooting3");
 		}
 
@@ -918,7 +934,7 @@ void Plant::LaunchStarFruit()
 {
 	if (FindStarFruitTarget())
 	{
-		PlayBodyReanim("anim_shoot", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 28.0f);
+		PlayBodyReanim("anim_shoot", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 28.0f * ModAttackSpeed());
 		mShootingCounter = 40;
 	}
 }
@@ -934,6 +950,7 @@ void Plant::StarFruitFire()
 		Projectile* aProjectile = mBoard->AddProjectile(mX + 25, mY + 25, mRenderOrder - 1, mRow, ProjectileType::PROJECTILE_STAR);
 		aProjectile->mDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
 		aProjectile->mMotionType = ProjectileMotion::MOTION_STAR;
+		aProjectile->mModRed = ModIsRed(); // MY MOD
 
 		switch (i)
 		{
@@ -1028,7 +1045,8 @@ void Plant::UpdateProductionPlant()
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND && mBoard->mChallenge->mChallengeState != ChallengeState::STATECHALLENGE_LAST_STAND_ONSLAUGHT)
 		return;
 
-	mLaunchCounter--;
+	bool aRedSun = ModIsRed() && MakesSun(); // MY MOD: 3x as often, 3x as much, collected by itself
+	mLaunchCounter -= aRedSun ? 3 : 1;
 	if (mLaunchCounter <= 100)
 	{
 		int aFlashCountdown = PvzpAnimateCurve(100, 0, mLaunchCounter, 0, 100, PvzpCurves::CURVE_LINEAR);
@@ -1039,29 +1057,32 @@ void Plant::UpdateProductionPlant()
 		mLaunchCounter = RandRangeInt(mLaunchRate - 150, mLaunchRate);
 		mApp->PlayFoley(FoleyType::FOLEY_SPAWN_SUN);
 
+		auto aDrop = [&](CoinType theType, CoinMotion theMotion)
+		{
+			for (int i = 0; i < (aRedSun ? 3 : 1); i++)
+			{
+				Coin* aCoin = mBoard->AddCoin(mX, mY, theType, theMotion);
+				if (aRedSun && aCoin)
+					aCoin->Collect();
+			}
+		};
 		if (mSeedType == SeedType::SEED_SUNSHROOM)
 		{
-			if (mState == PlantState::STATE_SUNSHROOM_SMALL)
-			{
-				mBoard->AddCoin(mX, mY, CoinType::COIN_SMALLSUN, CoinMotion::COIN_MOTION_FROM_PLANT);
-			}
-			else
-			{
-				mBoard->AddCoin(mX, mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
-			}
+			aDrop(mState == PlantState::STATE_SUNSHROOM_SMALL ? CoinType::COIN_SMALLSUN : CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
 		}
 		else if (mSeedType == SeedType::SEED_SUNFLOWER)
 		{
-			mBoard->AddCoin(mX, mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
+			aDrop(CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
 		}
 		else if (mSeedType == SeedType::SEED_TWINSUNFLOWER)
 		{
-			mBoard->AddCoin(mX, mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
-			mBoard->AddCoin(mX, mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
+			aDrop(CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
+			aDrop(CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
 		}
 		else if (mSeedType == SeedType::SEED_MARIGOLD)
 		{
-			mBoard->AddCoin(mX, mY, (Sexy::Rand(100) < 10) ? CoinType::COIN_GOLD : CoinType::COIN_SILVER, CoinMotion::COIN_MOTION_COIN);
+			for (int i = 0; i < (ModIsRed() ? 2 : 1); i++) // MY MOD
+				mBoard->AddCoin(mX + 10 * i, mY, (Sexy::Rand(100) < 10) ? CoinType::COIN_GOLD : CoinType::COIN_SILVER, CoinMotion::COIN_MOTION_COIN);
 		}
 
 		if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BIG_TIME)
@@ -1113,7 +1134,7 @@ void Plant::UpdateGraveBuster()
 		if (mApp->ReanimationGet(mBodyReanimID)->mLoopCount > 0)
 		{
 			PlayBodyReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 10, 12.0f);
-			mStateCountdown = 400;
+			mStateCountdown = ModIsRed() ? 400 / 6 : 400; // MY MOD
 			mState = PlantState::STATE_GRAVEBUSTER_EATING;
 			AddAttachedParticle(mX + 40, mY + 40, mRenderOrder + 4, ParticleEffect::PARTICLE_GRAVE_BUSTER);
 		}
@@ -1125,6 +1146,17 @@ void Plant::UpdateGraveBuster()
 		{
 			aGraveStone->GridItemDie();
 			mBoard->mGravesCleared++;
+		}
+		if (ModIsRed()) // MY MOD: every grave on the lawn goes
+		{
+			for (GridItem* aGridItem : mBoard->mGridItems)
+			{
+				if (!aGridItem->mDead && aGridItem->mGridItemType == GridItemType::GRIDITEM_GRAVESTONE)
+				{
+					aGridItem->GridItemDie();
+					mBoard->mGravesCleared++;
+				}
+			}
 		}
 
 		mApp->AddPvzpParticle(mX + 40, mY + 80, mRenderOrder + 4, ParticleEffect::PARTICLE_GRAVE_BUSTER_DIE);
@@ -1203,17 +1235,24 @@ void Plant::UpdateTanglekelp()
 {
 	if (mState != PlantState::STATE_TANGLEKELP_GRABBING)
 	{
-		Zombie* aZombie = FindTargetZombie(mRow, PlantWeapon::WEAPON_PRIMARY);
+		Zombie* aZombie = mStateCountdown == 0 ? FindTargetZombie(mRow, PlantWeapon::WEAPON_PRIMARY) : nullptr;
 		if (aZombie)
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_FLOOP);
 			// MY MOD: too tough to drag under, so it takes 1800 damage instead
-			if (aZombie->ModSurvivesInstaKill())
+			gModInstaDamage = ModIsRed() ? MOD_RED_INSTA_DAMAGE : 1800;
+			bool aSurvives = aZombie->ModSurvivesInstaKill();
+			int aDamage = gModInstaDamage;
+			gModInstaDamage = 1800;
+			if (aSurvives)
 			{
 				aZombie->PoolSplash(false);
-				aZombie->TakeDamage(1800, 0U);
+				aZombie->TakeDamage(aDamage, 0U);
 				mTargetZombieID = ZombieID::ZOMBIEID_NULL;
-				Die();
+				if (ModIsRed() && ++mLaunchCounter < 4)
+					mStateCountdown = 150; // a breather before the next grab
+				else
+					Die();
 				return;
 			}
 			mState = PlantState::STATE_TANGLEKELP_GRABBING;
@@ -1267,9 +1306,13 @@ void Plant::UpdateTanglekelp()
 
 		if (mStateCountdown == 0)
 		{
-			Die();
-
 			Zombie* aZombie = mBoard->ZombieTryToGet(mTargetZombieID);
+			mTargetZombieID = ZombieID::ZOMBIEID_NULL;
+			if (ModIsRed() && ++mLaunchCounter < 4) // MY MOD: four grabs
+				mState = PlantState::STATE_NOTREADY;
+			else
+				Die();
+
 			if (aZombie)
 			{
 				aZombie->DieWithLoot();
@@ -1284,7 +1327,7 @@ void Plant::SpikeweedAttack()
 
 	if (mState != PlantState::STATE_SPIKEWEED_ATTACKING)
 	{
-		PlayBodyReanim("anim_attack", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 18.0f);
+		PlayBodyReanim("anim_attack", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 18.0f * ModAttackSpeed());
 		mApp->PlaySample(SOUND_THROW);
 
 		mState = PlantState::STATE_SPIKEWEED_ATTACKING;
@@ -1402,6 +1445,23 @@ void Plant::UpdateTorchwood()
 			Rect aProjectileRect = aProjectile->GetProjectileRect();
 			if (GetRectOverlap(aAttackRect, aProjectileRect) >= 10)
 			{
+				// MY MOD: a red Torchwood sends a second pea along behind
+				if (ModIsRed() && aProjectile->mHitTorchwoodGridX != mPlantCol)
+				{
+					bool aBackwards = aProjectile->mMotionType == ProjectileMotion::MOTION_BACKWARDS;
+					Projectile* aCopy = mBoard->AddProjectile(static_cast<int>(aProjectile->mPosX) + (aBackwards ? 30 : -30),
+						static_cast<int>(aProjectile->mPosY), aProjectile->mRenderOrder, mRow, aProjectile->mProjectileType);
+					aCopy->mMotionType = aProjectile->mMotionType;
+					aCopy->mVelX = aProjectile->mVelX;
+					aCopy->mVelY = aProjectile->mVelY;
+					aCopy->mShadowY = aProjectile->mShadowY;
+					aCopy->mDamageRangeFlags = aProjectile->mDamageRangeFlags;
+					aCopy->mModRed = aProjectile->mModRed;
+					if (aCopy->mProjectileType == ProjectileType::PROJECTILE_PEA)
+						aCopy->ConvertToFireball(mPlantCol);
+					else
+						aCopy->ConvertToPea(mPlantCol);
+				}
 				if (aProjectile->mProjectileType == ProjectileType::PROJECTILE_PEA)
 				{
 					aProjectile->ConvertToFireball(mPlantCol);
@@ -1429,8 +1489,10 @@ void Plant::DoSquashDamage()
 			Rect aZombieRect = aZombie->GetZombieRect();
 			if (GetRectOverlap(aAttackRect, aZombieRect) > (aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? -20 : 0))
 			{
+				gModInstaDamage = ModIsRed() ? MOD_RED_INSTA_DAMAGE : 1800;
 				if (!aZombie->ResistInstaKill()) // MY MOD
-					aZombie->TakeDamage(1800, aZombie->ModSurvivesInstaKill() ? 0U : 18U); // MY MOD
+					aZombie->TakeDamage(gModInstaDamage, aZombie->ModSurvivesInstaKill() ? 0U : 18U); // MY MOD
+				gModInstaDamage = 1800;
 			}
 		}
 	}
@@ -1632,6 +1694,18 @@ void Plant::UpdateBlover()
 		aBodyReanim->SetFramesForLayer("anim_loop");
 		aBodyReanim->mLoopType = ReanimLoopType::REANIM_LOOP;
 	}
+
+	if (ModIsRed() && mLaunchCounter) // MY MOD
+	{
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			if (!aZombie->mDead && !aZombie->IsDeadOrDying() && aZombie->mZombiePhase == ZombiePhase::PHASE_BALLOON_FLYING)
+				aZombie->mBlowingAway = true;
+		}
+		mBoard->mFogBlownCountDown = std::max(mBoard->mFogBlownCountDown, 2001);
+		if (mStateCountdown == 0)
+			Die();
+	}
 }
 
 void Plant::UpdateFlowerPot()
@@ -1781,6 +1855,7 @@ void Plant::UpdateChomper()
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_BIGCHOMP);
 
+			gModInstaDamage = ModIsRed() ? MOD_RED_INSTA_DAMAGE : 1800; // MY MOD
 			Zombie* aZombie = FindTargetZombie(mRow, PlantWeapon::WEAPON_PRIMARY);
 			bool doBite = false;
 			if (aZombie)
@@ -1808,7 +1883,7 @@ void Plant::UpdateChomper()
 			if (doBite)
 			{
 				mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
-				aZombie->TakeDamage(40, 0U);
+				aZombie->TakeDamage(ModIsRed() ? 320 : 40, 0U);
 				mState = PlantState::STATE_CHOMPER_BITING_MISSED;
 			}
 			else if (doMiss)
@@ -1822,7 +1897,7 @@ void Plant::UpdateChomper()
 			else if (aZombie->ModSurvivesInstaKill()) // MY MOD
 			{
 				mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
-				aZombie->TakeDamage(1800, 0U);
+				aZombie->TakeDamage(gModInstaDamage, 0U);
 				mState = PlantState::STATE_CHOMPER_BITING_MISSED;
 			}
 			else
@@ -1830,20 +1905,28 @@ void Plant::UpdateChomper()
 				aZombie->DieWithLoot();
 				mState = PlantState::STATE_CHOMPER_BITING_GOT_ONE;
 			}
+			gModInstaDamage = 1800;
 		}
 	}
 	else if (mState == PlantState::STATE_CHOMPER_BITING_GOT_ONE)
 	{
-		if (aBodyReanim->mLoopCount > 0)
+		if (aBodyReanim->mLoopCount > 0 && ModIsRed() && ++mLaunchCounter < 4) // MY MOD: room for four
 		{
-			PlayBodyReanim("anim_chew", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+			PlayIdleAnim(aBodyReanim->mDefinition->mFPS);
+			mState = PlantState::STATE_READY;
+		}
+		else if (aBodyReanim->mLoopCount > 0)
+		{
+			mLaunchCounter = 0;
+			PlayBodyReanim("anim_chew", ReanimLoopType::REANIM_LOOP, 0, ModIsRed() ? 22.5f : 15.0f);
 			if (mApp->IsIZombieLevel())
 			{
 				aBodyReanim->mAnimRate = 0;
 			}
 
 			mState = PlantState::STATE_CHOMPER_DIGESTING;
-			mStateCountdown = 4000;
+			mStateCountdown = ModIsRed() ? 4000 * 2 / 3 : 4000; // MY MOD
+			mStateCountdown /= ModAttackSpeed() / (ModIsRed() ? 3 : 1); // a red pot or pad underneath
 		}
 	}
 	else if (mState == PlantState::STATE_CHOMPER_DIGESTING)
@@ -1863,7 +1946,7 @@ void Plant::UpdateChomper()
 
 MagnetItem* Plant::GetFreeMagnetItem()
 {
-	if (mSeedType == SeedType::SEED_GOLD_MAGNET)
+	if (mSeedType == SeedType::SEED_GOLD_MAGNET || ModIsRed()) // MY MOD
 	{
 		for (int i = 0; i < MAX_MAGNET_ITEMS; i++)
 		{
@@ -2016,7 +2099,7 @@ bool Plant::DrawMagnetItemsOnTop()
 			if (aMagnetItem->mItemType != MagnetItemType::MAGNET_ITEM_NONE)
 			{
 				SexyVector2 aVectorToPlant(mX + aMagnetItem->mDestOffsetX - aMagnetItem->mPosX, mY + aMagnetItem->mDestOffsetY - aMagnetItem->mPosY);
-				if (aVectorToPlant.Magnitude() > 20.0f)
+				if (aVectorToPlant.Magnitude() > 20.0f || ModIsRed()) // MY MOD
 				{
 					return true;
 				}
@@ -2037,7 +2120,13 @@ void Plant::UpdateMagnetShroom()
 		if (aMagnetItem->mItemType != MagnetItemType::MAGNET_ITEM_NONE)
 		{
 			SexyVector2 aVectorToPlant(mX + aMagnetItem->mDestOffsetX - aMagnetItem->mPosX, mY + aMagnetItem->mDestOffsetY - aMagnetItem->mPosY);
-			if (aVectorToPlant.Magnitude() > 20.0f)
+			if (ModIsRed()) // MY MOD: they circle the spot where one item would sit
+			{
+				float aAngle = mBoard->mMainCounter * 0.04f + i * (2.0f * static_cast<float>(PI) / MAX_MAGNET_ITEMS);
+				aMagnetItem->mPosX += (mX + 20.0f + 45.0f * cos(aAngle) - aMagnetItem->mPosX) * 0.07f;
+				aMagnetItem->mPosY += (mY + 10.0f + 30.0f * sin(aAngle) - aMagnetItem->mPosY) * 0.07f;
+			}
+			else if (aVectorToPlant.Magnitude() > 20.0f)
 			{
 				aMagnetItem->mPosX += aVectorToPlant.x * 0.05f;
 				aMagnetItem->mPosY += aVectorToPlant.y * 0.05f;
@@ -2059,7 +2148,8 @@ void Plant::UpdateMagnetShroom()
 				aBodyReanim->mAnimRate = 0.0f;
 			}
 
-			mMagnetItems[0].mItemType = MagnetItemType::MAGNET_ITEM_NONE;
+			for (int i = 0; i < MAX_MAGNET_ITEMS; i++) // MY MOD
+				mMagnetItems[i].mItemType = MagnetItemType::MAGNET_ITEM_NONE;
 		}
 	}
 	else if (mState == PlantState::STATE_MAGNETSHROOM_SUCKING)
@@ -2077,7 +2167,10 @@ void Plant::UpdateMagnetShroom()
 			mState = PlantState::STATE_MAGNETSHROOM_CHARGING;
 		}
 	}
-	else
+
+	// MY MOD: a red one keeps grabbing while it has room
+	bool aBusy = mState == PlantState::STATE_MAGNETSHROOM_CHARGING || mState == PlantState::STATE_MAGNETSHROOM_SUCKING;
+	if (!aBusy || (ModIsRed() && GetFreeMagnetItem()))
 	{
 		float aClosestDistance = 0.0f;
 		Zombie* aClosestZombie = nullptr;
@@ -2604,6 +2697,24 @@ void Plant::UpdateAbilities()
 	{
 		UpdateShooter();
 	}
+	// MY MOD: extra attack steps for sped-up plants
+	ModUpdateRed();
+	if (ModIsAttacker())
+	{
+		int aSpeed = ModAttackSpeed();
+		for (int i = 1; i < aSpeed && !mDead; i++)
+		{
+			UpdateShooting();
+			if (mSeedType == SeedType::SEED_SPIKEWEED || mSeedType == SeedType::SEED_SPIKEROCK)
+			{
+				if (mStateCountdown > 0)
+					mStateCountdown--;
+				UpdateSpikeweed();
+			}
+			if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER)
+				UpdateShooter();
+		}
+	}
 	if (mDoSpecialCountdown > 0)
 	{
 		mDoSpecialCountdown--;
@@ -2704,6 +2815,9 @@ void Plant::UpdateReanimColor()
 	{
 		aColorOverride = Color(255, 255, 255);
 	}
+
+	if (ModIsRed()) // MY MOD
+		aColorOverride = Color(aColorOverride.mRed, aColorOverride.mGreen * 90 / 255, aColorOverride.mBlue * 90 / 255);
 
 	aBodyReanim->mColorOverride = aColorOverride;
 
@@ -2886,7 +3000,66 @@ void Plant::UpdateReanim()
 bool Plant::ModIsSuperDefender() const
 {
 	return mImitaterType == SeedType::SEED_MOD_SUPER && (mSeedType == SeedType::SEED_WALLNUT || mSeedType == SeedType::SEED_TALLNUT ||
-		mSeedType == SeedType::SEED_PUMPKINSHELL || mSeedType == SeedType::SEED_GARLIC);
+		mSeedType == SeedType::SEED_PUMPKINSHELL);
+}
+
+// MY MOD: plants whose attacks the red Imitater speeds up and doubles (the Cob Cannon is left alone)
+bool Plant::ModIsAttacker() const
+{
+	return mSeedType != SeedType::SEED_COBCANNON && (mSubclass == PlantSubClass::SUBCLASS_SHOOTER ||
+		mSeedType == SeedType::SEED_SPIKEWEED || mSeedType == SeedType::SEED_SPIKEROCK);
+}
+
+// 3x for a red plant, and 2x more standing on a red Flower Pot or Lily Pad
+int Plant::ModAttackSpeed() const
+{
+	if (!mIsOnBoard || mSeedType == SeedType::SEED_COBCANNON)
+		return 1;
+
+	int aSpeed = ModIsRed() ? 3 : 1;
+	for (Plant* aPlant : mBoard->mPlants)
+	{
+		if (!aPlant->mDead && aPlant != this && aPlant->ModIsRed() && aPlant->mPlantCol == mPlantCol && aPlant->mRow == mRow &&
+			(aPlant->mSeedType == SeedType::SEED_FLOWERPOT || aPlant->mSeedType == SeedType::SEED_LILYPAD))
+		{
+			aSpeed *= 2;
+			break;
+		}
+	}
+	return aSpeed;
+}
+
+// heals every plant in the 3x3 around, including itself, by 100
+void Plant::ModHealNearby()
+{
+	for (Plant* aPlant : mBoard->mPlants)
+	{
+		if (aPlant->mDead || aPlant->mSquished || std::abs(aPlant->mPlantCol - mPlantCol) > 1 || std::abs(aPlant->mRow - mRow) > 1)
+			continue;
+
+		// a red Umbrella Leaf can be filled well past its normal health
+		int aCap = aPlant->ModIsRed() && aPlant->mSeedType == SeedType::SEED_UMBRELLA ? 3000 : aPlant->mPlantMaxHealth;
+		if (aPlant->mPlantHealth < aCap)
+			aPlant->mPlantHealth = std::min(aPlant->mPlantHealth + 100, aCap);
+	}
+}
+
+// these count up in mLaunchCounter, which nuts and the Plantern don't otherwise use
+void Plant::ModUpdateRed()
+{
+	if (!ModIsRed())
+		return;
+
+	if (ModIsSuperDefender() && ++mLaunchCounter >= 1000) // 2000 health every 10 seconds
+	{
+		mLaunchCounter = 0;
+		mPlantHealth = std::min(mPlantHealth + 2000, mPlantMaxHealth);
+	}
+	else if (mSeedType == SeedType::SEED_PLANTERN && ++mLaunchCounter >= 400)
+	{
+		mLaunchCounter = 0;
+		ModHealNearby();
+	}
 }
 
 void Plant::Update()
@@ -2903,10 +3076,6 @@ void Plant::Update()
 
 	if (doUpdate)
 	{
-		// MY MOD: 500 health a second (5 every tick)
-		if (IsOnBoard() && !mDead && ModIsSuperDefender() && mPlantHealth > 0)
-			mPlantHealth = std::min(mPlantHealth + 5, mPlantMaxHealth);
-
 		// MY MOD: frozen plants stop completely, chilled plants work at half speed
 		if (mModFrozenCounter > 0 && !mSquished && mState != PlantState::STATE_DOINGSPECIAL)
 		{
@@ -4225,6 +4394,11 @@ void Plant::Draw(Graphics* g)
 void Plant::DrawSeedType(Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY)
 {
 	Graphics aSeedG(*g);
+	if (theImitaterType == SeedType::SEED_MOD_SUPER && !aSeedG.GetColorizeImages()) // MY MOD: red
+	{
+		aSeedG.SetColorizeImages(true);
+		aSeedG.SetColor(Color(255, 90, 90));
+	}
 	int aCelRow = 0;
 	int aCelCol = 2;
 	float aOffsetX = 0.0f;
@@ -4425,12 +4599,22 @@ void Plant::DoSpecial()
 	int aPosX = mX + mWidth / 2;
 	int aPosY = mY + mHeight / 2;
 	int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
+	gModInstaDamage = ModIsRed() ? MOD_RED_INSTA_DAMAGE : 1800; // MY MOD
 
 	switch (mSeedType)
 	{
 	case SeedType::SEED_BLOVER:
 	{
-		if (mState != PlantState::STATE_DOINGSPECIAL)
+		if (ModIsRed()) // MY MOD: stays for 2 minutes (see UpdateBlover)
+		{
+			if (mLaunchCounter == 0)
+			{
+				mLaunchCounter = 1;
+				mStateCountdown = 12000;
+				BlowAwayFliers();
+			}
+		}
+		else if (mState != PlantState::STATE_DOINGSPECIAL)
 		{
 			mState = PlantState::STATE_DOINGSPECIAL;
 			BlowAwayFliers();
@@ -4459,7 +4643,8 @@ void Plant::DoSpecial()
 		KillAllPlantsNearDoom();
 
 		mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_DOOM);
-		mBoard->AddACrater(mPlantCol, mRow)->mGridItemCounter = 18000;
+		if (!ModIsRed()) // MY MOD
+			mBoard->AddACrater(mPlantCol, mRow)->mGridItemCounter = 18000;
 		mBoard->ShakeBoard(3, -4);
 
 		Die();
@@ -4495,6 +4680,8 @@ void Plant::DoSpecial()
 	{
 		mApp->PlayFoley(FoleyType::FOLEY_FROZEN);
 		IceZombies();
+		if (ModIsRed()) // MY MOD: 90 seconds, late arrivals too
+			ModStartLongChill(mBoard, mPlantCol, mRow, 9000);
 		mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_ICE_TRAP);
 
 		Die();
@@ -4533,6 +4720,7 @@ void Plant::DoSpecial()
 	default:
 		break;
 	}
+	gModInstaDamage = 1800; // MY MOD
 }
 
 void Plant::ImitaterMorph()
@@ -4809,6 +4997,7 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 
 	Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder - 1, theRow, aProjectileType);
 	aProjectile->mDamageRangeFlags = GetDamageRangeFlags(thePlantWeapon);
+	aProjectile->mModRed = ModIsRed() && mSeedType != SeedType::SEED_COBCANNON; // MY MOD
 
 	if (mSeedType == SeedType::SEED_CABBAGEPULT || mSeedType == SeedType::SEED_KERNELPULT ||
 		mSeedType == SeedType::SEED_MELONPULT || mSeedType == SeedType::SEED_WINTERMELON)

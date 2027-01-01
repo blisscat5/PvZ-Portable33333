@@ -909,7 +909,7 @@ void SeedChooserScreen::ShowToolTip()
 		else if (mSuperButton->IsMouseOver() && !mSuperButton->mDisabled && mMouseVisible)
 		{
 			mToolTip->SetTitle("Red Imitater");
-			mToolTip->SetLabel("A 12x tougher, self-healing copy for 10x the sun");
+			mToolTip->SetLabel("A powered-up copy for 10x the sun");
 			mToolTip->SetWarningText("");
 			mToolTip->mX = (SEED_PACKET_WIDTH - mToolTip->mWidth) / 2 + mSuperButton->mX;
 			mToolTip->mY = mSuperButton->mY - mToolTip->mHeight;

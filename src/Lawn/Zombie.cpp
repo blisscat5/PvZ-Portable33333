@@ -4875,8 +4875,56 @@ bool Zombie::ZombieNotWalking()
 	return false;
 }
 
+// MY MOD: instead of turning the eater, a red Hypno-shroom calls in 4 hypnotized Zombonis
+void Zombie::ModRedHypno(Plant* thePlant)
+{
+	int aRow = thePlant->mRow;
+	float aX = static_cast<float>(std::max(thePlant->mX - 100, 0));
+	Board* aBoard = mBoard;
+	mApp->PlayFoley(FoleyType::FOLEY_FLOOP);
+	thePlant->Die();
+
+	// one per ground lane, nearest first
+	std::vector<int> aRows;
+	for (int aDist = 0; aDist < MAX_GRID_SIZE_Y; aDist++)
+	{
+		for (int y : { aRow - aDist, aRow + aDist })
+		{
+			if (y >= 0 && y < MAX_GRID_SIZE_Y && aBoard->mPlantRow[y] == PlantRowType::PLANTROW_NORMAL && (aDist > 0 || aRows.empty()))
+				aRows.push_back(y);
+		}
+	}
+	for (int i = 0; i < 4 && !aRows.empty(); i++)
+	{
+		int aCount = static_cast<int>(aRows.size());
+		Zombie* aZamboni = aBoard->AddZombieInRow(ZombieType::ZOMBIE_ZAMBONI, aRows[i % aCount], ZOMBIE_WAVE_DEBUG);
+		if (aZamboni == nullptr)
+			break;
+		aZamboni->mPosX = aX - 60.0f * (i / aCount);
+		aZamboni->mX = static_cast<int>(aZamboni->mPosX);
+		aZamboni->StartMindControlled();
+	}
+}
+
 void Zombie::UpdateZamboni()
 {
+	// MY MOD: a hypnotized one drives right, leaves no ice and grinds down the zombies it runs into
+	if (mMindControlled)
+	{
+		if (!mFlatTires)
+			mVelX = 0.4f;
+		Rect aAttackRect = GetZombieRect();
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			if (!aZombie->mDead && !aZombie->mMindControlled && !aZombie->IsDeadOrDying() && aZombie->mRow == mRow &&
+				GetRectOverlap(aAttackRect, aZombie->GetZombieRect()) > 0)
+			{
+				aZombie->TakeDamage(18, 0U);
+			}
+		}
+		return;
+	}
+
 	if (mPosX > 400.0f && !mFlatTires)
 	{
 		mVelX = PvzpAnimateCurveFloat(700, 300, mPosX, 0.25f, 0.05f, PvzpCurves::CURVE_LINEAR) * 1.2f; // MY MOD
@@ -5099,7 +5147,7 @@ Plant* Zombie::IsStandingOnSpikeweed()
 
 void Zombie::CheckForZombieStep()
 {
-	if ((mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_CATAPULT) && !mFlatTires)
+	if ((mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_CATAPULT) && !mFlatTires && !mMindControlled)
 	{
 		CheckSquish(ZombieAttackType::ATTACKTYPE_DRIVE_OVER);
 	}
@@ -5732,7 +5780,11 @@ void Zombie::AnimateChewSound()
 	Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_CHEW);
 	if (aPlant)
 	{
-		if (aPlant->mSeedType == SeedType::SEED_HYPNOSHROOM && !aPlant->mIsAsleep)
+		if (aPlant->mSeedType == SeedType::SEED_HYPNOSHROOM && !aPlant->mIsAsleep && aPlant->ModIsRed()) // MY MOD
+		{
+			ModRedHypno(aPlant);
+		}
+		else if (aPlant->mSeedType == SeedType::SEED_HYPNOSHROOM && !aPlant->mIsAsleep)
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_FLOOP);
 			aPlant->Die();
@@ -8133,7 +8185,7 @@ void Zombie::EatPlant(Plant* thePlant)
 	}
 
 	bool triggered = false;
-	if (thePlant->mSeedType == SeedType::SEED_BLOVER)
+	if (thePlant->mSeedType == SeedType::SEED_BLOVER && !thePlant->ModIsRed()) // MY MOD
 	{
 		triggered = true;
 	}
@@ -8882,13 +8934,13 @@ int Zombie::TakeHelmDamage(int theDamage, unsigned int theDamageFlags)
 			{
 				mPosX = std::min(mPosX, aTarget->mX - 5.0f);
 				mX = static_cast<int>(mPosX);
-				// difficulty 1: no damage, 2: 300 damage, 3: kills it outright
+				// difficulty 1: no damage, 2: 300 damage, 3: 8000 damage
 				int aDifficulty = ModDifficulty(mApp);
 				if (aDifficulty > 1)
 				{
-					aTarget->mPlantHealth -= 300;
+					aTarget->mPlantHealth -= aDifficulty == 3 ? 8000 : 300;
 					aTarget->mEatenFlashCountdown = 25;
-					if (aDifficulty == 3 || aTarget->mPlantHealth <= 0)
+					if (aTarget->mPlantHealth <= 0)
 						aTarget->Die();
 				}
 				mApp->PlayFoley(FoleyType::FOLEY_CHOMP);
@@ -9847,7 +9899,7 @@ void Zombie::ApplyBurn()
 
 	if (ModSurvivesInstaKill() || mZombieType == ZombieType::ZOMBIE_BOSS) // MY MOD
 	{
-		TakeDamage(1800, 0U); // shield, then helmet, then body
+		TakeDamage(gModInstaDamage, 0U); // shield, then helmet, then body
 		return;
 	}
 

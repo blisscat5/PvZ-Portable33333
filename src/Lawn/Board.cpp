@@ -7456,6 +7456,9 @@ void Board::ClearFogAroundPlant(Plant* thePlant, int theSize)
 
 	int aLeft = LeftFogColumn();
 	int aFogOffsetX = (mFogOffset + 50) / 100;
+	bool aRedLantern = thePlant->ModIsRed() && thePlant->mSeedType == SeedType::SEED_PLANTERN; // MY MOD: a 7x7 square
+	if (aRedLantern)
+		theSize = 3;
 	int aStartX = thePlant->mPlantCol - theSize - aFogOffsetX;
 	int aEndX = thePlant->mPlantCol + theSize - aFogOffsetX;
 	aStartX = std::max(aStartX, aLeft);
@@ -7483,7 +7486,7 @@ void Board::ClearFogAroundPlant(Plant* thePlant, int theSize)
 					continue;
 				}
 			}
-			else if (aDistX + aDistY > theSize)
+			else if (!aRedLantern && aDistX + aDistY > theSize)
 			{
 				continue;
 			}
@@ -9529,7 +9532,7 @@ int Board::KillAllZombiesInRadius(int theRow, int theX, int theY, int theRadius,
 				}
 				else
 				{
-					aZombie->TakeDamage(1800, aZombie->ModSurvivesInstaKill() ? 0U : 18U); // MY MOD
+					aZombie->TakeDamage(gModInstaDamage, aZombie->ModSurvivesInstaKill() ? 0U : 18U); // MY MOD
 				}
 
 				aKilledZombies++;

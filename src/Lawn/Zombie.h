@@ -78,6 +78,10 @@ public:
 class Plant;
 class Reanimation;
 class PvzpParticleSystem;
+// MY MOD: what an instant kill does; a red plant raises it for the length of its attack
+inline int gModInstaDamage = 1800;
+constexpr int MOD_RED_INSTA_DAMAGE = 1800 * 8;
+
 class Zombie : public GameObject
 {
 public:
@@ -269,7 +273,8 @@ public:
 	// MY MOD: screen door and football zombie gimmicks
 	bool                            ResistInstaKill();
 	// MY MOD: instant kills only deal 1800 damage to anything tougher than that
-	bool                            ModSurvivesInstaKill() const { return !mModNova && mBodyHealth + mHelmHealth + mShieldHealth + mFlyingHealth > 1800; }
+	bool                            ModSurvivesInstaKill() const { return !mModNova && mBodyHealth + mHelmHealth + mShieldHealth + mFlyingHealth > gModInstaDamage; }
+	void                            ModRedHypno(Plant* thePlant);
 	void                            ModNovaHit(); // the Doom Cob
 	bool                            mModNova = false;
 	bool                            mModImmune = false; // skips its own blast
