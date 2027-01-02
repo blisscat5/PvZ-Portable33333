@@ -351,6 +351,7 @@ void PlayerInfo::MaxOut()
 		mChallengeRecords[i - 1] = 20;
 	}
 	mChallengeRecords[GAMEMODE_TREE_OF_WISDOM - 1] = 100; // tree height
+	mChallengeRecords[MOD_BEAT_10_10] = 1;
 
 	// All achievements, marked as shown so they don't all pop up
 	for (int i = 0; i < 20; i++)

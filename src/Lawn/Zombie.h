@@ -290,6 +290,16 @@ public:
 	void                            UpdateModHead();
 	void                            ModPlaceExtraLadders(int theCol);
 	bool                            ModHasTorch() const;
+	static bool                     IsGargType(ZombieType t) { return t == ZOMBIE_GARGANTUAR || t == ZOMBIE_REDEYE_GARGANTUAR || t == ZOMBIE_TALLNUT_GARGANTUAR; }
+	static bool                     IsFootballType(ZombieType t) { return t == ZOMBIE_FOOTBALL || t == ZOMBIE_GIGA_FOOTBALL; }
+	static bool                     IsSnorkelType(ZombieType t) { return t == ZOMBIE_SNORKEL || t == ZOMBIE_SNORKEL_BOX; }
+	// shields that are drawn by hand, because the body has no art for them
+	bool                            ModHasDrawnShield() const { return ModHasTorch() || mZombieType == ZOMBIE_FORAYER || mZombieType == ZOMBIE_DANCING_MJ; }
+	void                            ModInitSpecial();
+	void                            ModUpdateSpecial();
+	void                            ModDrawSpecial(Graphics* g, const Color& theColor);
+	void                            ModBoxExplode();
+	void                            ModHideHead();
 	ZombieType                      ModBodyType();
 	int                             ModLobbedDamage(int theDamage);
 	bool                            ModUmbrellaPresent();

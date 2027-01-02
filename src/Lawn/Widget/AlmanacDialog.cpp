@@ -45,7 +45,8 @@ static const ZombieType gPage2Zombies[NUM_ALMANAC_ZOMBIES_PAGE_2] = {
 	ZOMBIE_PEA_HEAD, ZOMBIE_WALLNUT_HEAD, ZOMBIE_JALAPENO_HEAD, ZOMBIE_GATLING_HEAD,
 	ZOMBIE_SQUASH_HEAD, ZOMBIE_TALLNUT_HEAD, ZOMBIE_REDEYE_GARGANTUAR, ZOMBIE_CACHED_HELMET,
 	ZOMBIE_SNOWPEA_HEAD, ZOMBIE_ICESHROOM_HEAD, ZOMBIE_CACHED_WATER_GARG,
-	ZOMBIE_CACHED_WATER_REDEYE, ZOMBIE_THREEPEATER_HEAD, ZOMBIE_FUMESHROOM_HEAD, ZOMBIE_UMBRELLA_HEAD
+	ZOMBIE_CACHED_WATER_REDEYE, ZOMBIE_THREEPEATER_HEAD, ZOMBIE_FUMESHROOM_HEAD, ZOMBIE_UMBRELLA_HEAD,
+	ZOMBIE_FORAYER, ZOMBIE_TALLNUT_GARGANTUAR, ZOMBIE_GIGA_FOOTBALL, ZOMBIE_SNORKEL_BOX, ZOMBIE_DANCING_MJ
 };
 
 static bool IsPage2Zombie(ZombieType theZombieType)
@@ -71,6 +72,11 @@ static void GetPage2Text(ZombieType theZombieType, const char*& theName, const c
 	case ZOMBIE_THREEPEATER_HEAD:  theName = "Threepeater Zombie"; theText = "Shoots three lanes.\n1: places up to 3 ladders\n2: ladder speed\n3: Torchwood shield lights zombie peas"; break;
 	case ZOMBIE_FUMESHROOM_HEAD:   theName = "Fume-shroom Zombie"; theText = "Sprays fumes through plants.\n2: screen door\n3: door 6x as tough"; break;
 	case ZOMBIE_UMBRELLA_HEAD:     theName = "Umbrella Zombie";    theText = "Halves lobbed damage.\n2: halves chill and freeze time\n3: shields zombies around it"; break;
+	case ZOMBIE_FORAYER: theName = "Forayer Zombie"; theText = ""; break;
+	case ZOMBIE_TALLNUT_GARGANTUAR: theName = "Tall-nut Gargantuar"; theText = ""; break;
+	case ZOMBIE_GIGA_FOOTBALL: theName = "Giga Football Zombie"; theText = ""; break;
+	case ZOMBIE_SNORKEL_BOX: theName = "Snorkel Box Zombie"; theText = ""; break;
+	case ZOMBIE_DANCING_MJ: theName = "Dancing MJ Zombie"; theText = ""; break;
 	default:                       theName = "Helmet Zombie";      theText = "A basic zombie protected by a football helmet."; break;
 	}
 }

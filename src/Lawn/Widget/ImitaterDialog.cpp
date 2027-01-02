@@ -36,7 +36,7 @@ constexpr const int IMITATER_DIALOG_WIDTH = 500;
 constexpr const int IMITATER_DIALOG_HEIGHT = 600;
 
 ImitaterDialog::ImitaterDialog(bool theSuper) :
-	LawnDialog(gLawnApp, Dialogs::DIALOG_IMITATER, true, theSuper ? "Power Up a Plant" : "[CHOOSE_SEED_TO_COPY]", "", "[DIALOG_BUTTON_OK]", Dialog::BUTTONS_YES_NO)
+	LawnDialog(gLawnApp, Dialogs::DIALOG_IMITATER, true, theSuper ? "Chili Imitator" : "[CHOOSE_SEED_TO_COPY]", "", "[DIALOG_BUTTON_OK]", Dialog::BUTTONS_YES_NO)
 {
 	mModSuper = theSuper;
 	// upgrade plants need two more columns

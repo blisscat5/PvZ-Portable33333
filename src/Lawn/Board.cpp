@@ -322,7 +322,7 @@ int Board::GetLiveGargantuarCount() {
 	{
 		if (aZombie->mDead)
 			continue;
-		if (aZombie->mHasHead && !aZombie->IsDeadOrDying() && aZombie->IsOnBoard() && (aZombie->mZombieType == ZombieType::ZOMBIE_GARGANTUAR || aZombie->mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR))
+		if (aZombie->mHasHead && !aZombie->IsDeadOrDying() && aZombie->IsOnBoard() && (Zombie::IsGargType(aZombie->mZombieType)))
 		{
 			aCount++;
 		}
@@ -616,6 +616,8 @@ void Board::PickZombieWaves()
 			{
 				mNumWaves = mNumWaves < 10 ? 20 : mNumWaves + 10;
 			}
+			if (mLevel > FINAL_LEVEL) // MY MOD: placeholder worlds have one flag
+				mNumWaves = 10;
 		}
 	}
 	else
@@ -2430,6 +2432,9 @@ bool Board::CanZombieSpawnOnLevel(ZombieType theZombieType, int theLevel)
 	}
 
 	PVZP_ASSERT(gZombieAllowedLevels[theZombieType].mZombieType == theZombieType);
+	if (theLevel > FINAL_LEVEL) // MY MOD: only basic zombies in worlds 6 to 10, for now
+		return theZombieType == ZombieType::ZOMBIE_NORMAL;
+
 	return gZombieAllowedLevels[theZombieType].mAllowedOnLevel[std::clamp(theLevel - 1, 0, NUM_LEVELS - 1)];
 }
 
@@ -2568,7 +2573,7 @@ ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePi
 
 bool Board::IsZombieTypePoolOnly(ZombieType theZombieType)
 {
-	return (theZombieType == ZombieType::ZOMBIE_SNORKEL || theZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER);
+	return (Zombie::IsSnorkelType(theZombieType) || theZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER);
 }
 
 bool Board::RowCanHaveZombieType(int theRow, ZombieType theZombieType)
@@ -2583,7 +2588,7 @@ bool Board::RowCanHaveZombieType(int theRow, ZombieType theZombieType)
 		return false;
 	}
 	if (mPlantRow[theRow] == PlantRowType::PLANTROW_POOL && !Zombie::ZombieTypeCanGoInPool(theZombieType) && theZombieType != ZombieType::ZOMBIE_BALLOON &&
-		theZombieType != ZombieType::ZOMBIE_GARGANTUAR && theZombieType != ZombieType::ZOMBIE_REDEYE_GARGANTUAR) // MY MOD: they wade
+		!Zombie::IsGargType(theZombieType)) // MY MOD: they wade
 	{
 		return false;
 	}
@@ -2614,7 +2619,7 @@ bool Board::RowCanHaveZombieType(int theRow, ZombieType theZombieType)
 	}
 	if (theRow == 0 && !mApp->IsSurvivalMode())
 	{
-		if (theZombieType == ZombieType::ZOMBIE_GARGANTUAR || theZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+		if (Zombie::IsGargType(theZombieType))
 		{
 			return false;
 		}
@@ -3872,7 +3877,7 @@ void Board::MouseDownWithPlant(int x, int y, int theClickCount)
 
 	if (!mApp->mEasyPlantingCheat && mCursorObject->mCursorType == CursorType::CURSOR_TYPE_PLANT_FROM_BANK && !HasConveyorBeltSeedBank())
 	{
-		if (!TakeSunMoney(GetCurrentPlantCost(aPlantingSeedType, SeedType::SEED_NONE)))
+		if (!TakeSunMoney(GetCurrentPlantCost(aPlantingSeedType, mCursorObject->mImitaterType))) // MY MOD: the Chili price
 		{
 			return;
 		}
@@ -5231,7 +5236,7 @@ void Board::ZombiesWon(Zombie* theZombie)
 			aZombie->mZombiePhase == ZombiePhase::PHASE_RISING_FROM_GRAVE ||
 			aZombie->mZombiePhase == ZombiePhase::PHASE_DANCER_RISING)
 		{
-			if ((aZombie->mZombieType == ZombieType::ZOMBIE_GARGANTUAR || aZombie->mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) &&
+			if ((Zombie::IsGargType(aZombie->mZombieType)) &&
 				aZombie->IsDeadOrDying() && aZombie->mPosX < 140)
 			{
 				aZombie->DieNoLoot();

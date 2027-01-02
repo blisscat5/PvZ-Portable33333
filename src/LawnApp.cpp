@@ -1311,9 +1311,14 @@ bool LawnApp::UpdatePlayerProfileForFinishingLevel()
 
 	if (IsAdventureMode())
 	{
-		if (mBoard->mLevel == FINAL_LEVEL)
+		if (mBoard->mLevel == MOD_FINAL_LEVEL) // MY MOD
 		{
+			mPlayerInfo->mChallengeRecords[MOD_BEAT_10_10] = 1;
 			mPlayerInfo->SetLevel(1);
+		}
+		else if (mBoard->mLevel == FINAL_LEVEL)
+		{
+			mPlayerInfo->SetLevel(FINAL_LEVEL + 1); // on to world 6
 			mPlayerInfo->mFinishedAdventure++;
 			if (mPlayerInfo->mFinishedAdventure == 1)
 			{
@@ -1423,6 +1428,10 @@ void LawnApp::CheckForGameEnd()
 		if (IsFirstTimeAdventureMode() && aLevel < 50)
 		{
 			ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
+		}
+		else if (aLevel == MOD_FINAL_LEVEL) // MY MOD
+		{
+			ShowGameSelector();
 		}
 		else if (aLevel == FINAL_LEVEL)
 		{
@@ -1983,7 +1992,7 @@ void LawnApp::PlayFoleyPitch(FoleyType theFoleyType, float thePitch)
 
 std::string LawnApp::GetStageString(int theLevel)
 {
-	int aArea = std::clamp((theLevel - 1) / LEVELS_PER_AREA + 1, 1, ADVENTURE_AREAS + 1);
+	int aArea = std::clamp((theLevel - 1) / LEVELS_PER_AREA + 1, 1, 10); // MY MOD
 	int aSub = theLevel - (aArea - 1) * LEVELS_PER_AREA;
 	return std::format("{}-{}", aArea, aSub);
 }

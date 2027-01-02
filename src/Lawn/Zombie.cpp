@@ -121,6 +121,11 @@ constinit const ZombieDefinition gZombieDefs[NUM_ZOMBIE_TYPES] = {
 	{ .mZombieType = ZOMBIE_THREEPEATER_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
 	{ .mZombieType = ZOMBIE_FUMESHROOM_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
 	{ .mZombieType = ZOMBIE_UMBRELLA_HEAD, .mReanimationType = REANIM_ZOMBIE, .mZombieValue = 4, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_FORAYER, .mReanimationType = REANIM_LADDER, .mZombieValue = 7, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_TALLNUT_GARGANTUAR, .mReanimationType = REANIM_GARGANTUAR, .mZombieValue = 7, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_GIGA_FOOTBALL, .mReanimationType = REANIM_ZOMBIE_FOOTBALL, .mZombieValue = 7, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_SNORKEL_BOX, .mReanimationType = REANIM_SNORKEL, .mZombieValue = 7, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
+	{ .mZombieType = ZOMBIE_DANCING_MJ, .mReanimationType = REANIM_DANCER, .mZombieValue = 7, .mStartingLevel = 99, .mFirstAllowedWave = 10, .mPickWeight = 1000, .mZombieName = "ZOMBIE" },
 };
 
 static ZombieType gBossZombieList[] = {
@@ -400,10 +405,13 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	}
 
 	case ZombieType::ZOMBIE_FOOTBALL:
+	case ZombieType::ZOMBIE_GIGA_FOOTBALL:
 		mZombieRect = Rect(50, 0, 57, 115);
 		ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
 		mHelmType = HelmType::HELMTYPE_FOOTBALL;
 		mHelmHealth = 1400;
+		if (mZombieType == ZombieType::ZOMBIE_GIGA_FOOTBALL)
+			ModInitSpecial();
 		mAnimTicksPerFrame = 6;
 		mVariant = false;
 		break;
@@ -473,6 +481,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 
 	case ZombieType::ZOMBIE_GARGANTUAR:
 	case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:
+	case ZombieType::ZOMBIE_TALLNUT_GARGANTUAR:
 	{
 		mWidth = 180;
 		mHeight = 180;
@@ -512,6 +521,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 			aBodyReanim->SetImageOverride("anim_head1", IMAGE_REANIM_ZOMBIE_GARGANTUAR_HEAD_REDEYE);
 			mBodyHealth = 6000;
 		}
+		if (mZombieType == ZombieType::ZOMBIE_TALLNUT_GARGANTUAR)
+			ModInitSpecial();
 
 		break;
 	}
@@ -546,7 +557,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 
 	case ZombieType::ZOMBIE_SNORKEL:
-		if (ModDifficulty(mApp) >= 2) // MY MOD
+	case ZombieType::ZOMBIE_SNORKEL_BOX:
+		if (mZombieType == ZombieType::ZOMBIE_SNORKEL && ModDifficulty(mApp) >= 2) // MY MOD
 		{
 			mHelmType = HelmType::HELMTYPE_TRAFFIC_CONE;
 			mHelmHealth = mHelmMaxHealth = 370;
@@ -556,6 +568,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		SetupWaterTrack("Zombie_snorkle_whitewater");
 		SetupWaterTrack("Zombie_snorkle_whitewater2");
 		mVariant = false;
+		if (mZombieType == ZombieType::ZOMBIE_SNORKEL_BOX)
+			ModInitSpecial();
 		mZombiePhase = ZombiePhase::PHASE_SNORKEL_WALKING;
 		break;
 
@@ -977,6 +991,11 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		ModInitNewHead();
 		break;
 
+	case ZombieType::ZOMBIE_FORAYER:
+	case ZombieType::ZOMBIE_DANCING_MJ:
+		ModInitSpecial();
+		break;
+
 	case ZombieType::ZOMBIE_ICESHROOM_HEAD:
 	{
 		LoadPlainZombieReanim();
@@ -1360,7 +1379,7 @@ void Zombie::PickRandomSpeed()
 		mVelX = 0.45f;
 	}
 	else if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING || mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT ||
-		mZombieType == ZombieType::ZOMBIE_FOOTBALL || mZombieType == ZombieType::ZOMBIE_SNORKEL || mZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX)
+		Zombie::IsFootballType(mZombieType) || Zombie::IsSnorkelType(mZombieType) || mZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX)
 	{
 		mVelX = RandRangeFloat(0.66f, 0.68f);
 	}
@@ -1394,8 +1413,15 @@ void Zombie::PickRandomSpeed()
 		mVelX *= 1.5f;
 
 	// MY MOD: from difficulty 2, carrying a ladder doubles the speed
-	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING && ModDifficulty(mApp) >= 2)
+	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING && mZombieType == ZombieType::ZOMBIE_LADDER && ModDifficulty(mApp) >= 2)
 		mVelX *= 2.0f;
+
+	if (mZombieType == ZombieType::ZOMBIE_FORAYER) // normal pace, then an enraged Newspaper's
+		mVelX = mTargetCol == 1 ? RandRangeFloat(0.89f, 0.91f) : RandRangeFloat(0.23f, 0.37f);
+	else if (mZombieType == ZombieType::ZOMBIE_TALLNUT_GARGANTUAR)
+		mVelX *= 0.5f;
+	else if (mZombieType == ZombieType::ZOMBIE_DANCING_MJ)
+		mVelX = RandRangeFloat(0.23f, 0.37f) * 2.0f;
 
 	UpdateAnimSpeed();
 }
@@ -2430,7 +2456,8 @@ void Zombie::UpdateZombieGargantuar()
 			ReanimShowTrack("Zombie_gargantuar_whiterope", RENDER_GROUP_HIDDEN);
 			mApp->PlayFoley(FoleyType::FOLEY_SWING);
 
-			Zombie* aZombieImp = mBoard->AddZombie(ZombieType::ZOMBIE_IMP, mFromWave);
+			Zombie* aZombieImp = mBoard->AddZombie(mZombieType == ZombieType::ZOMBIE_TALLNUT_GARGANTUAR ?
+				ZombieType::ZOMBIE_WALLNUT_HEAD : ZombieType::ZOMBIE_IMP, mFromWave);
 			if (aZombieImp == nullptr)
 				return;
 
@@ -2476,7 +2503,8 @@ void Zombie::UpdateZombieGargantuar()
 #endif
 			aZombieImp->mChilledCounter = mChilledCounter;
 			aZombieImp->mVelZ = 0.5f * (aThrowingDistance / aZombieImp->mVelX) * THOWN_ZOMBIE_GRAVITY;
-			aZombieImp->PlayZombieReanim("anim_thrown", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 18.0f);
+			if (aZombieImp->mZombieType == ZombieType::ZOMBIE_IMP)
+				aZombieImp->PlayZombieReanim("anim_thrown", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 18.0f);
 			aZombieImp->UpdateReanim();
 			mApp->PlayFoley(FoleyType::FOLEY_IMP);
 		}
@@ -2552,7 +2580,7 @@ void Zombie::UpdateZombieGargantuar()
 	{
 		mZombiePhase = ZombiePhase::PHASE_GARGANTUAR_SMASHING;
 		mApp->PlayFoley(FoleyType::FOLEY_LOW_GROAN);
-		PlayZombieReanim("anim_smash", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 32.0f); // MY MOD: 2x as fast
+		PlayZombieReanim("anim_smash", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, mZombieType == ZombieType::ZOMBIE_TALLNUT_GARGANTUAR ? 16.0f : 32.0f); // MY MOD: 2x as fast
 	}
 }
 
@@ -2580,7 +2608,13 @@ void Zombie::UpdateZombieImp()
 				if (aLandedOn->mPlantHealth <= 0)
 					aLandedOn->Die();
 			}
-			PlayZombieReanim("anim_land", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 24.0f);
+			if (mZombieType == ZombieType::ZOMBIE_IMP)
+				PlayZombieReanim("anim_land", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 24.0f);
+			else // a thrown Wall-nut zombie just gets up and walks
+			{
+				mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
+				StartWalkAnim(0);
+			}
 		}
 	}
 	else if (mZombiePhase == ZombiePhase::PHASE_IMP_LANDING)
@@ -2797,7 +2831,7 @@ void Zombie::ModOnRemoved()
 void Zombie::ModInitNewHead()
 {
 	int aDifficulty = ModDifficulty(mApp);
-	bool aLadder = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && aDifficulty < 3;
+	bool aLadder = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD;
 	ReanimationType aHeadType = mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD ? ReanimationType::REANIM_THREEPEATER :
 		mZombieType == ZombieType::ZOMBIE_FUMESHROOM_HEAD ? ReanimationType::REANIM_FUMESHROOM : ReanimationType::REANIM_UMBRELLALEAF;
 	Zombie::PreloadZombieResources(mZombieType);
@@ -2872,17 +2906,18 @@ void Zombie::ModInitNewHead()
 	}
 	else if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && aDifficulty == 3)
 	{
-		// a Torchwood held like a screen door
-		mShieldType = ShieldType::SHIELDTYPE_DOOR;
+		// the ladder is swapped for a Torchwood, held the same way
+		mTargetCol = 333;
 		mShieldHealth = 1100;
-		AttachShield();
 		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
-		ReanimatorTrackInstance* aDoor = aBodyReanim->GetTrackInstanceByName("anim_screendoor");
-		aDoor->mImageOverride = IMAGE_BLANK;
+		ReanimatorTrackInstance* aHands = aBodyReanim->GetTrackInstanceByName("Zombie_ladder_1");
+		aHands->mImageOverride = IMAGE_BLANK;
+		if (aBodyReanim->TrackExists("Zombie_ladder_5"))
+			aBodyReanim->GetTrackInstanceByName("Zombie_ladder_5")->mImageOverride = IMAGE_BLANK;
 		Reanimation* aTorch = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_TORCHWOOD);
 		aTorch->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
-		AttachEffect* aAttachEffect = AttachReanim(aDoor->mAttachmentID, aTorch, 0.0f, 0.0f);
-		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, -18.0f, 28.0f, 0.0f, 0.9f, 0.9f);
+		AttachEffect* aAttachEffect = AttachReanim(aHands->mAttachmentID, aTorch, 0.0f, 0.0f);
+		PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, -30.0f, -25.0f, 0.0f, 0.9f, 0.9f);
 	}
 	mShieldMaxHealth = mShieldHealth;
 	mPhaseCounter = 150;
@@ -2895,12 +2930,16 @@ ZombieType Zombie::ModBodyType()
 	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
 	if (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && aBodyReanim && aBodyReanim->mReanimationType == ReanimationType::REANIM_LADDER)
 		return ZombieType::ZOMBIE_LADDER;
+	if (mZombieType == ZombieType::ZOMBIE_FORAYER)
+		return ZombieType::ZOMBIE_LADDER;
+	if (mZombieType == ZombieType::ZOMBIE_DANCING_MJ)
+		return ZombieType::ZOMBIE_DANCER;
 	return mZombieType;
 }
 
 bool Zombie::ModHasTorch() const
 {
-	return mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && mShieldType == ShieldType::SHIELDTYPE_DOOR;
+	return mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && mTargetCol == 333 && mShieldType == ShieldType::SHIELDTYPE_LADDER;
 }
 
 // Shooting and other actions for the three newer plant heads
@@ -3075,6 +3114,191 @@ bool Zombie::ModUmbrellaPresent()
 			return true;
 	}
 	return false;
+}
+
+// Hides the body's own head so that another one can be put there
+void Zombie::ModHideHead()
+{
+	ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_head2", RENDER_GROUP_HIDDEN);
+	if (const char* aTrack = ModHeadTrack())
+		mApp->ReanimationGet(mBodyReanimID)->GetTrackInstanceByName(aTrack)->mImageOverride = IMAGE_BLANK;
+}
+
+void Zombie::ModInitSpecial()
+{
+	Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+	if (mZombieType == ZombieType::ZOMBIE_FORAYER)
+	{
+		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_GARGANTUAR);
+		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_NEWSPAPER);
+		mBodyHealth = 2400;
+		mShieldType = ShieldType::SHIELDTYPE_LADDER;
+		mShieldHealth = mShieldMaxHealth = 300; // twice a newspaper
+		mZombieAttackRect = Rect(10, 0, 50, 115);
+		if (IsOnBoard())
+		{
+			mZombiePhase = ZombiePhase::PHASE_LADDER_CARRYING;
+			StartWalkAnim(0);
+		}
+		AttachShield();
+		aBodyReanim->GetTrackInstanceByName("Zombie_ladder_1")->mImageOverride = IMAGE_BLANK;
+		if (aBodyReanim->TrackExists("Zombie_ladder_5"))
+			aBodyReanim->GetTrackInstanceByName("Zombie_ladder_5")->mImageOverride = IMAGE_BLANK;
+		ModHideHead();
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_TALLNUT_GARGANTUAR)
+	{
+		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_TALLNUT_HEAD);
+		mBodyHealth = 12000;
+		ModHideHead();
+		if (const char* aTrack = ModHeadTrack())
+		{
+			Reanimation* aNut = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_TALLNUT);
+			aNut->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+			AttachEffect* aAttachEffect = AttachReanim(aBodyReanim->GetTrackInstanceByName(aTrack)->mAttachmentID, aNut, 0.0f, 0.0f);
+			aBodyReanim->mFrameBasePose = 0;
+			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, -25.0f, -50.0f, 0.0f, 1.1f, 1.1f);
+		}
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_GIGA_FOOTBALL)
+	{
+		mHelmHealth = mHelmMaxHealth = 4200; // three times a Football helmet
+		if (aBodyReanim->TrackExists("zombie_football_helmet"))
+			aBodyReanim->GetTrackInstanceByName("zombie_football_helmet")->mTrackColor = Color(110, 60, 140);
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_SNORKEL_BOX)
+	{
+		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_JACK_IN_THE_BOX);
+		ModHideHead();
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_DANCING_MJ)
+	{
+		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_TALLNUT_HEAD);
+		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_DOOR);
+		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_FOOTBALL);
+		mBodyHealth = 500;
+		mHelmType = HelmType::HELMTYPE_FOOTBALL;
+		mHelmHealth = mHelmMaxHealth = 1400;
+		mShieldType = ShieldType::SHIELDTYPE_DOOR;
+		mShieldHealth = mShieldMaxHealth = 1100;
+		mVariant = false;
+		mPhaseCounter = 200;
+		ModHideHead();
+		if (const char* aTrack = ModHeadTrack())
+		{
+			Reanimation* aNut = mApp->AddReanimation(0.0f, 0.0f, 0, ReanimationType::REANIM_TALLNUT);
+			aNut->PlayReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 15.0f);
+			AttachEffect* aAttachEffect = AttachReanim(aBodyReanim->GetTrackInstanceByName(aTrack)->mAttachmentID, aNut, 0.0f, 0.0f);
+			aBodyReanim->mFrameBasePose = 0;
+			PvzpScaleRotateTransformMatrix(aAttachEffect->mOffset, 0.0f, -20.0f, 0.0f, 0.7f, 0.7f);
+		}
+		if (IsOnBoard())
+			StartWalkAnim(0);
+		else
+			PlayZombieReanim("anim_armraise", ReanimLoopType::REANIM_LOOP, 0, 12.0f);
+	}
+}
+
+// Dancing MJ keeps four screen door zombies around him
+void Zombie::ModUpdateSpecial()
+{
+	if (mZombieType != ZombieType::ZOMBIE_DANCING_MJ)
+		return;
+
+	if (mSummonCounter > 0)
+	{
+		if (--mSummonCounter == 0)
+			StartWalkAnim(20);
+		return;
+	}
+	if (mPhaseCounter > 0 || !mHasHead || mMindControlled || mIsEating || IsImmobilizied() || mX > 700)
+		return;
+
+	mPhaseCounter = 400;
+	ZombieID aMyId = mBoard->ZombieGetID(this);
+	int aCount = 0;
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (!aZombie->mDead && aZombie->mZombieType == ZombieType::ZOMBIE_DOOR && aZombie->mRelatedZombieID == aMyId)
+			aCount++;
+	}
+	if (aCount >= 4)
+		return;
+
+	static const int aColOffset[4] = { 0, 0, -1, 1 };
+	static const int aRowOffset[4] = { -1, 1, 0, 0 };
+	int aMyCol = mBoard->PixelToGridXKeepOnBoard(mX + 40, mY + 60);
+	for (int i = 0; i < 4 && aCount < 4; i++)
+	{
+		int aRow = mRow + aRowOffset[i];
+		int aCol = std::clamp(aMyCol + aColOffset[i], 0, MAX_GRID_SIZE_X - 1);
+		if (aRow < 0 || aRow >= MAX_GRID_SIZE_Y || mBoard->mPlantRow[aRow] != PlantRowType::PLANTROW_NORMAL)
+			continue;
+
+		Zombie* aDoor = mBoard->AddZombieInRow(ZombieType::ZOMBIE_DOOR, aRow, mFromWave);
+		if (aDoor == nullptr)
+			continue;
+		aDoor->RiseFromGrave(aCol, aRow);
+		aDoor->mRelatedZombieID = aMyId;
+		aCount++;
+	}
+	mSummonCounter = 150;
+	PlayZombieReanim("anim_armraise", ReanimLoopType::REANIM_LOOP, 20, 18.0f);
+}
+
+// Heads and held items that are plain pictures
+void Zombie::ModDrawSpecial(Graphics* g, const Color& theColor)
+{
+	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (aBodyReanim == nullptr)
+		return;
+
+	auto aDrawAt = [&](Image* theImage, const char* theTrack, float theX, float theY, float theScale)
+	{
+		if (theImage == nullptr || theTrack == nullptr || !aBodyReanim->TrackExists(theTrack))
+			return;
+		SexyTransform2D aMatrix;
+		aBodyReanim->GetTrackMatrix(aBodyReanim->FindTrackIndex(theTrack), aMatrix);
+		int aWidth = static_cast<int>(theImage->mWidth * theScale);
+		int aHeight = static_cast<int>(theImage->mHeight * theScale);
+		g->SetColorizeImages(true);
+		g->SetColor(theColor);
+		g->DrawImage(theImage, static_cast<int>(aMatrix.m02 + theX) - aWidth / 2, static_cast<int>(aMatrix.m12 + theY) - aHeight / 2, aWidth, aHeight);
+		g->SetColorizeImages(false);
+	};
+
+	if (mZombieType == ZombieType::ZOMBIE_FORAYER)
+	{
+		if (mHasHead)
+			aDrawAt(mTargetCol == 1 ? IMAGE_REANIM_ZOMBIE_GARGANTUAR_HEAD_REDEYE : IMAGE_REANIM_ZOMBIE_GARGANTUAR_HEAD2, ModHeadTrack(), -4.0f, -6.0f, 0.6f);
+		if (mShieldType != ShieldType::SHIELDTYPE_NONE)
+			aDrawAt(mShieldHealth > 150 ? IMAGE_REANIM_ZOMBIE_PAPER_PAPER2 : IMAGE_REANIM_ZOMBIE_PAPER_PAPER3, "Zombie_ladder_1", 0.0f, 0.0f, 1.0f);
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_SNORKEL_BOX && mHasHead)
+	{
+		const char* aTrack = ModHeadTrack() ? ModHeadTrack() : "Zombie_snorkle_head";
+		aDrawAt(IMAGE_REANIM_ZOMBIE_JACKBOX_BOX, aTrack, 0.0f, -8.0f, 1.0f);
+	}
+	else if (mZombieType == ZombieType::ZOMBIE_DANCING_MJ && mShieldType == ShieldType::SHIELDTYPE_DOOR)
+	{
+		int aDamage = GetShieldDamageIndex();
+		aDrawAt(aDamage == 0 ? IMAGE_REANIM_ZOMBIE_SCREENDOOR1 : aDamage == 1 ? IMAGE_REANIM_ZOMBIE_SCREENDOOR2 : IMAGE_REANIM_ZOMBIE_SCREENDOOR3,
+			ModHeadTrack(), -30.0f, 55.0f, 1.0f);
+	}
+}
+
+// The Jack-in-the-Box blast, for the Snorkel Box zombie
+void Zombie::ModBoxExplode()
+{
+	int aPosX = mX + mWidth / 2;
+	int aPosY = mY + mHeight / 2;
+	mApp->PlayFoley(FoleyType::FOLEY_JACK_SURPRISE);
+	mApp->PlayFoley(FoleyType::FOLEY_EXPLOSION);
+	mBoard->KillAllPlantsInRadius(aPosX, aPosY, JACK_IN_THE_BOX_PLANT_RADIUS);
+	mApp->AddPvzpParticle(aPosX, aPosY, Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_TOP, 0, 0), ParticleEffect::PARTICLE_JACKEXPLODE);
+	mBoard->ShakeBoard(4, -6);
+	DieNoLoot();
 }
 
 void Zombie::UpdateZombiePeaHead()
@@ -3366,7 +3590,7 @@ void Zombie::UpdateZombieSquashHead()
 					if ((aZombie->mRow == mRow || aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) && aZombie->EffectedByDamage(13U))
 					{
 						Rect aZombieRect = aZombie->GetZombieRect();
-						if (GetRectOverlap(aAttackRect, aZombieRect) > (aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? -20 : 0))
+						if (GetRectOverlap(aAttackRect, aZombieRect) > (Zombie::IsFootballType(aZombie->mZombieType) ? -20 : 0))
 						{
 							aZombie->TakeDamage(1800, 18U);
 						}
@@ -4096,7 +4320,7 @@ void Zombie::UpdateZombiePool()
 	if (mZombieHeight == ZombieHeight::HEIGHT_OUT_OF_POOL)
 	{
 		mAltitude++;
-		if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
+		if (Zombie::IsSnorkelType(mZombieType))
 		{
 			mAltitude++;
 		}
@@ -4112,7 +4336,7 @@ void Zombie::UpdateZombiePool()
 	{
 		mAltitude--;
 		int aDepth = -40 * mScaleZombie;
-		if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) // MY MOD
+		if (Zombie::IsGargType(mZombieType)) // MY MOD
 			aDepth = -55;
 		else if (mZombieType == ZombieType::ZOMBIE_IMP)
 			aDepth = -25;
@@ -4327,8 +4551,7 @@ bool Zombie::CanLoseBodyParts()
 		mZombieType != ZombieType::ZOMBIE_ZAMBONI &&
 		mZombieType != ZombieType::ZOMBIE_BUNGEE &&
 		mZombieType != ZombieType::ZOMBIE_CATAPULT &&
-		mZombieType != ZombieType::ZOMBIE_GARGANTUAR &&
-		mZombieType != ZombieType::ZOMBIE_REDEYE_GARGANTUAR &&
+		!Zombie::IsGargType(mZombieType) &&
 		mZombieType != ZombieType::ZOMBIE_BOSS &&
 		mZombieHeight != ZombieHeight::HEIGHT_ZOMBIQUARIUM &&
 		!IsFlying() &&
@@ -4461,7 +4684,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
 		{
 			aParticle->OverrideImage(nullptr, IMAGE_ZOMBIEIMPHEAD);
 		}
-		else if (mZombieType == ZombieType::ZOMBIE_FOOTBALL)
+		else if (Zombie::IsFootballType(mZombieType))
 		{
 			aParticle->OverrideImage(nullptr, IMAGE_ZOMBIEFOOTBALLHEAD);
 		}
@@ -4469,7 +4692,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
 		{
 			aParticle->OverrideImage(nullptr, IMAGE_ZOMBIEPOLEVAULTERHEAD);
 		}
-		else if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
+		else if (Zombie::IsSnorkelType(mZombieType))
 		{
 			aParticle->OverrideImage(nullptr, IMAGE_REANIM_ZOMBIE_SNORKLE_HEAD);
 		}
@@ -4551,6 +4774,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
 	switch (ModBodyType()) // MY MOD
 	{
 	case ZombieType::ZOMBIE_FOOTBALL:
+	case ZombieType::ZOMBIE_GIGA_FOOTBALL:
 		ReanimShowPrefix("Zombie_football_leftarm_lower", RENDER_GROUP_HIDDEN);
 		ReanimShowPrefix("Zombie_football_leftarm_hand", RENDER_GROUP_HIDDEN);
 		break;
@@ -4592,6 +4816,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
 		switch (ModBodyType()) // MY MOD
 		{
 		case ZombieType::ZOMBIE_FOOTBALL:
+		case ZombieType::ZOMBIE_GIGA_FOOTBALL:
 			GetTrackPosition("Zombie_football_leftarm_hand", aPosX, aPosY);
 			aBodyReanim->SetImageOverride("Zombie_football_leftarm_upper", IMAGE_REANIM_ZOMBIE_FOOTBALL_LEFTARM_UPPER2);
 			break;
@@ -4624,6 +4849,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
 			aBodyReanim->SetImageOverride("Zombie_jackbox_outerarm_lower", IMAGE_REANIM_ZOMBIE_JACKBOX_OUTERARM_LOWER2);
 			break;
 		case ZombieType::ZOMBIE_SNORKEL:
+		case ZombieType::ZOMBIE_SNORKEL_BOX:
 			GetTrackPosition("Zombie_outerarm_lower", aPosX, aPosY);
 			aBodyReanim->SetImageOverride("Zombie_snorkle_outerarm_upper", IMAGE_REANIM_ZOMBIE_SNORKLE_OUTERARM_UPPER2);
 			break;
@@ -4690,6 +4916,7 @@ void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
 			switch (mZombieType)
 			{
 			case ZombieType::ZOMBIE_FOOTBALL:
+			case ZombieType::ZOMBIE_GIGA_FOOTBALL:
 				aParticle->OverrideImage(nullptr, IMAGE_REANIM_ZOMBIE_FOOTBALL_LEFTARM_HAND);
 				break;
 			case ZombieType::ZOMBIE_NEWSPAPER:
@@ -4808,6 +5035,9 @@ float Zombie::ZombieTargetLeadX(float theTime)
 
 bool Zombie::ZombieNotWalking()
 {
+	if (mZombieType == ZombieType::ZOMBIE_DANCING_MJ && mSummonCounter > 0) // MY MOD: stops to summon
+		return true;
+
 	if (mIsEating || IsImmobilizied())
 	{
 		return true;
@@ -5051,7 +5281,7 @@ void Zombie::UpdateZombieWalking()
 			mPosX -= aSpeed;
 		}
 
-		if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mFromWave != Zombie::ZOMBIE_WAVE_WINNER)
+		if (Zombie::IsFootballType(mZombieType) && mFromWave != Zombie::ZOMBIE_WAVE_WINNER)
 		{
 			if (aBodyReanim->ShouldTriggerTimedEvent(0.03f))
 			{
@@ -5088,7 +5318,7 @@ void Zombie::UpdateZombieWalking()
 		{
 			doWalk = true;
 		}
-		else if (mZombieType == ZombieType::ZOMBIE_SNORKEL && mInPool)
+		else if (Zombie::IsSnorkelType(mZombieType) && mInPool)
 		{
 			doWalk = true;
 		}
@@ -5370,7 +5600,7 @@ void Zombie::UpdateActions()
 	{
 		UpdateZombieDolphinRider();
 	}
-	if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	if (Zombie::IsSnorkelType(mZombieType))
 	{
 		UpdateZombieSnorkel();
 	}
@@ -5390,7 +5620,7 @@ void Zombie::UpdateActions()
 	{
 		UpdateZombieJackInTheBox();
 	}
-	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+	if (Zombie::IsGargType(mZombieType))
 	{
 		UpdateZombieGargantuar();
 	}
@@ -5402,7 +5632,7 @@ void Zombie::UpdateActions()
 	{
 		UpdateZamboni();
 	}
-	if (mZombieType == ZombieType::ZOMBIE_LADDER || mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD) // MY MOD
+	if (mZombieType == ZombieType::ZOMBIE_LADDER || (mZombieType == ZombieType::ZOMBIE_THREEPEATER_HEAD && !ModHasTorch())) // MY MOD
 	{
 		UpdateLadder();
 	}
@@ -5418,7 +5648,8 @@ void Zombie::UpdateActions()
 	{
 		UpdateZombieBackupDancer();
 	}
-	if (mZombieType == ZombieType::ZOMBIE_IMP)
+	if (mZombieType == ZombieType::ZOMBIE_IMP || mZombiePhase == ZombiePhase::PHASE_IMP_GETTING_THROWN ||
+		mZombiePhase == ZombiePhase::PHASE_IMP_LANDING)
 	{
 		UpdateZombieImp();
 	}
@@ -5427,6 +5658,7 @@ void Zombie::UpdateActions()
 	{
 		UpdateModHead();
 	}
+	ModUpdateSpecial(); // MY MOD
 	if (mZombieType == ZombieType::ZOMBIE_ICESHROOM_HEAD)
 	{
 		UpdateZombieIceShroomHead();
@@ -5478,15 +5710,15 @@ void Zombie::CheckForBoardEdge()
 	}
 
 	int aEdgeX = BOARD_EDGE;
-	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_POLEVAULTER)
+	if (Zombie::IsGargType(mZombieType) || mZombieType == ZombieType::ZOMBIE_POLEVAULTER)
 	{
 		aEdgeX = -150;
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_CATAPULT || mZombieType == ZombieType::ZOMBIE_FOOTBALL || mZombieType == ZombieType::ZOMBIE_ZAMBONI)
+	else if (mZombieType == ZombieType::ZOMBIE_CATAPULT || Zombie::IsFootballType(mZombieType) || mZombieType == ZombieType::ZOMBIE_ZAMBONI)
 	{
 		aEdgeX = -175;
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER || mZombieType == ZombieType::ZOMBIE_DANCER || mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	else if (mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER || mZombieType == ZombieType::ZOMBIE_DANCER || Zombie::IsSnorkelType(mZombieType))
 	{
 		aEdgeX = -130;
 	}
@@ -5575,7 +5807,7 @@ void Zombie::UpdatePlaying()
 	}
 
 	// MY MOD: the football zombie hands out a helmet every 10 seconds he is on the lawn
-	if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mHasHead && !mMindControlled && !IsDeadOrDying() &&
+	if (Zombie::IsFootballType(mZombieType) && mHasHead && !mMindControlled && !IsDeadOrDying() &&
 		!IsImmobilizied() && mPosX <= 780.0f && mFromWave != Zombie::ZOMBIE_WAVE_WINNER && !mApp->IsIZombieLevel())
 	{
 		int aDifficulty = ModDifficulty(mApp);
@@ -5588,7 +5820,7 @@ void Zombie::UpdatePlaying()
 		if (aDifficulty >= 3 && ++mModAliveTimer == 2500)
 			mBoard->AddZombie(ZombieType::ZOMBIE_FOOTBALL, mFromWave);
 	}
-	if (mZombieType != ZombieType::ZOMBIE_FOOTBALL && mHelmType == HelmType::HELMTYPE_FOOTBALL)
+	if (!Zombie::IsFootballType(mZombieType) && mHelmType == HelmType::HELMTYPE_FOOTBALL)
 		ModHelmetOffset(mApp); // loads the helmet art (needed after loading a saved game)
 
 	if (!IsImmobilizied())
@@ -5858,7 +6090,7 @@ void Zombie::AnimateChewEffect()
 
 			float aPosX = mPosX + 37.0f;
 			float aPosY = mPosY + 40.0f + aDrawPos.mBodyY;
-			if (mZombieType == ZombieType::ZOMBIE_SNORKEL || mZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER)
+			if (Zombie::IsSnorkelType(mZombieType) || mZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER)
 			{
 				aPosX -= 7.0f;
 				aPosY += 70.0f;
@@ -5986,6 +6218,7 @@ void Zombie::DrawZombie(Graphics* g, const ZombieDrawPosition& theDrawPos)
     case ZombieType::ZOMBIE_NEWSPAPER:
     case ZombieType::ZOMBIE_DOOR:
     case ZombieType::ZOMBIE_FOOTBALL:
+    case ZombieType::ZOMBIE_GIGA_FOOTBALL:
     case ZombieType::ZOMBIE_DOLPHIN_RIDER:
     case ZombieType::ZOMBIE_LADDER:
     //case ZombieType::ZOMBIE_DOG_WALKER:
@@ -6274,7 +6507,7 @@ void Zombie::UpdateReanim()
 			anOffsetY += RandRangeFloat(-1.0f, 1.0f);
 		}
 	}
-	if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mScaleZombie < 1.0f)
+	if (Zombie::IsFootballType(mZombieType) && mScaleZombie < 1.0f)
 	{
 		anOffsetY += 20.0f - mScaleZombie * 20.0f;
 	}
@@ -6616,7 +6849,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	}
 
 	// MY MOD: the Gargantuar's telephone pole stays on top of the water instead of being cut off
-	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+	if (Zombie::IsGargType(mZombieType))
 		ReanimIgnoreClipRect("Zombie_gargantuar_telephonepole", IsWaterThrower());
 
 	if (theDrawPos.mClipHeight > CLIP_HEIGHT_LIMIT)
@@ -6841,8 +7074,10 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		}
 	}
 
+	ModDrawSpecial(g, aColorOverride); // MY MOD
+
 	// MY MOD: football helmet on a Helmet zombie
-	if (mZombieType != ZombieType::ZOMBIE_FOOTBALL && mHelmType == HelmType::HELMTYPE_FOOTBALL && mHasHead &&
+	if (!Zombie::IsFootballType(mZombieType) && mHelmType == HelmType::HELMTYPE_FOOTBALL && mHasHead &&
 		ModHeadTrack())
 	{
 		int aDamage = GetHelmDamageIndex();
@@ -6864,7 +7099,7 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	g->ClearClipRect();
 
 	// MY MOD: the basic zombie's ducky tube, sized up for the Gargantuar
-	if ((mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) && (mModWaterLook || IsWaterThrower()) && !IsDeadOrDying() &&
+	if ((Zombie::IsGargType(mZombieType)) && (mModWaterLook || IsWaterThrower()) && !IsDeadOrDying() &&
 		mZombiePhase != ZombiePhase::PHASE_ZOMBIE_BURNED && aBodyReanim->TrackExists("Zombie_gargantua_body1"))
 	{
 		SexyTransform2D aBodyMatrix;
@@ -7053,6 +7288,7 @@ void Zombie::GetDrawPos(ZombieDrawPosition& theDrawPos)
 	switch (mZombieType)
 	{
 	case ZombieType::ZOMBIE_FOOTBALL:
+	case ZombieType::ZOMBIE_GIGA_FOOTBALL:
 		theDrawPos.mImageOffsetY -= 16.0f;
 		break;
 	case ZombieType::ZOMBIE_YETI:
@@ -7078,6 +7314,7 @@ void Zombie::GetDrawPos(ZombieDrawPosition& theDrawPos)
 		break;
 	case ZombieType::ZOMBIE_GARGANTUAR:
 	case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:
+	case ZombieType::ZOMBIE_TALLNUT_GARGANTUAR:
 		theDrawPos.mImageOffsetY -= 8.0f;
 		break;
 	case ZombieType::ZOMBIE_BOBSLED:
@@ -7176,7 +7413,7 @@ void Zombie::GetDrawPos(ZombieDrawPosition& theDrawPos)
 			theDrawPos.mClipHeight = -mAltitude;
 		}
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	else if (Zombie::IsSnorkelType(mZombieType))
 	{
 		theDrawPos.mBodyY = -mAltitude;
 		theDrawPos.mClipHeight = CLIP_HEIGHT_OFF;
@@ -7302,6 +7539,7 @@ void Zombie::DrawIceTrap(Graphics* g, const ZombieDrawPosition& theDrawPos, bool
 		break;
 	case ZombieType::ZOMBIE_GARGANTUAR:
 	case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:
+	case ZombieType::ZOMBIE_TALLNUT_GARGANTUAR:
 		aOffsetX -= 20.0f;
 		aOffsetY -= 7.0f;
 		aScale = 1.6f;
@@ -7355,6 +7593,7 @@ void Zombie::DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos)
 		break;
 	case ZombieType::ZOMBIE_GARGANTUAR:
 	case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:
+	case ZombieType::ZOMBIE_TALLNUT_GARGANTUAR:
 		aOffsetX -= 5.0f;
 		aOffsetY -= 15.0f;
 		aScale = 1.2f;
@@ -7463,8 +7702,7 @@ bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 	if (thePlant->IsSpiky())
 	{
 		return
-			mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
-			mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
+			Zombie::IsGargType(mZombieType) ||
 			mZombieType == ZombieType::ZOMBIE_ZAMBONI ||
 			mBoard->IsPoolSquare(thePlant->mPlantCol, thePlant->mRow) ||
 			mBoard->GetFlowerPotAt(thePlant->mPlantCol, thePlant->mRow);  // this lets ladder zombies ladder spikeweed/spikerock planted in flower pots
@@ -7767,7 +8005,7 @@ void Zombie::UpdateAnimSpeed()
 	if (mIsEating)
 	{
 		if (mZombieType == ZombieType::ZOMBIE_POLEVAULTER || mZombieType == ZombieType::ZOMBIE_BALLOON || mZombieType == ZombieType::ZOMBIE_IMP ||
-			mZombieType == ZombieType::ZOMBIE_DIGGER || mZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX || mZombieType == ZombieType::ZOMBIE_SNORKEL ||
+			mZombieType == ZombieType::ZOMBIE_DIGGER || mZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX || Zombie::IsSnorkelType(mZombieType) ||
 			mZombieType == ZombieType::ZOMBIE_YETI)
 		{
 			ApplyAnimRate(20.0f);
@@ -7836,7 +8074,7 @@ void Zombie::StartEating()
 	}
 	else
 	{
-		if (mZombieType != ZombieType::ZOMBIE_SNORKEL)
+		if (!Zombie::IsSnorkelType(mZombieType))
 		{
 			PlayZombieReanim("anim_eat", ReanimLoopType::REANIM_LOOP, 20, 0.0f);
 		}
@@ -7915,7 +8153,7 @@ void Zombie::StopEating()
 	if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING)
 		return;
 
-	if (aBodyReanim && mZombieType != ZombieType::ZOMBIE_SNORKEL)
+	if (aBodyReanim && !Zombie::IsSnorkelType(mZombieType))
 	{
 		StartWalkAnim(20);
 	}
@@ -7931,8 +8169,7 @@ void Zombie::StopEating()
 void Zombie::CheckIfPreyCaught()
 {
 	if (mZombieType == ZombieType::ZOMBIE_BUNGEE ||
-		mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
-		mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
+		Zombie::IsGargType(mZombieType) ||
 		mZombieType == ZombieType::ZOMBIE_ZAMBONI ||
 		mZombieType == ZombieType::ZOMBIE_CATAPULT ||
 		mZombieType == ZombieType::ZOMBIE_BOSS ||
@@ -8052,7 +8289,7 @@ void Zombie::CheckForPool()
 	{
 		return;
 	}
-	if (mZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER || mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	if (mZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER || Zombie::IsSnorkelType(mZombieType))
 	{
 		return;
 	}
@@ -8149,6 +8386,18 @@ void Zombie::EatPlant(Plant* thePlant)
 
 	if (mYuckyFace)
 		return;
+
+	// MY MOD
+	if (mZombieType == ZombieType::ZOMBIE_SNORKEL_BOX && !mMindControlled && mHasHead)
+	{
+		ModBoxExplode();
+		return;
+	}
+	if (mZombieType == ZombieType::ZOMBIE_FORAYER && mTargetCol == 1 && !mMindControlled)
+	{
+		thePlant->Squish(); // enraged, he flattens plants instead of eating them
+		return;
+	}
 
 	if (mBoard->GetLadderAt(thePlant->mPlantCol, thePlant->mRow) && mZombieType != ZombieType::ZOMBIE_DIGGER)  // digger zombies ignore ladders
 	{
@@ -8303,7 +8552,7 @@ bool Zombie::TrySpawnLevelAward()
 		aCoinType = CoinType::COIN_NONE;
 		mBoard->mChallenge->PuzzlePhaseComplete(mBoard->PixelToGridXKeepOnBoard(mPosX + 75, mPosY), mRow);
 	}
-	else if (mApp->IsAdventureMode() && mBoard->mLevel <= 50)
+	else if (mApp->IsAdventureMode() && mBoard->mLevel <= MOD_FINAL_LEVEL)
 	{
 		if (mBoard->mLevel == 9 || mBoard->mLevel == 19 || mBoard->mLevel == 29 || mBoard->mLevel == 39 || mBoard->mLevel == 49)
 		{
@@ -8697,11 +8946,29 @@ void Zombie::DropShield(unsigned int theDamageFlags)
 
 	//ZombieDrawPosition aDrawPos;
 	//GetDrawPos(aDrawPos);
+	if (mZombieType == ZombieType::ZOMBIE_FORAYER) // MY MOD: losing the paper enrages him
+	{
+		StopEating();
+		DetachShield();
+		mShieldType = ShieldType::SHIELDTYPE_NONE;
+		mShieldHealth = 0;
+		mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
+		mTargetCol = 1;
+		StartWalkAnim(20);
+		mApp->PlayFoley(FoleyType::FOLEY_NEWSPAPER_RARRGH);
+		return;
+	}
+	if (mZombieType == ZombieType::ZOMBIE_DANCING_MJ)
+	{
+		mShieldType = ShieldType::SHIELDTYPE_NONE;
+		mShieldHealth = 0;
+		return;
+	}
 	if (ModHasTorch()) // MY MOD: the Torchwood just goes out
 	{
 		Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
 		if (aBodyReanim)
-			AttachmentDie(aBodyReanim->GetTrackInstanceByName("anim_screendoor")->mAttachmentID);
+			AttachmentDie(aBodyReanim->GetTrackInstanceByName("Zombie_ladder_1")->mAttachmentID);
 		DetachShield();
 		return;
 	}
@@ -8792,7 +9059,7 @@ int Zombie::TakeShieldDamage(int theDamage, unsigned int theDamageFlags)
 	}
 
 	int aDamageIndexAfterDamage = GetShieldDamageIndex();
-	if (aDamageIndexAfterDamage != aDamageIndexBeforeDamage && !ModHasTorch()) // MY MOD: no cracked door art
+	if (aDamageIndexAfterDamage != aDamageIndexBeforeDamage && !ModHasDrawnShield()) // MY MOD: no cracked door art
 	{
 		Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
 		if (mShieldType == ShieldType::SHIELDTYPE_DOOR && aDamageIndexAfterDamage == 1)
@@ -8863,7 +9130,7 @@ void Zombie::DropHelm(unsigned int theDamageFlags)
 	}
 	else if (mHelmType == HelmType::HELMTYPE_FOOTBALL)
 	{
-		const char* aTrack = mZombieType == ZombieType::ZOMBIE_FOOTBALL ? "zombie_football_helmet" : ModHeadTrack(); // MY MOD
+		const char* aTrack = Zombie::IsFootballType(mZombieType) ? "zombie_football_helmet" : ModHeadTrack(); // MY MOD
 		if (aTrack)
 			GetTrackPosition(aTrack, aPosX, aPosY);
 		ReanimShowPrefix("zombie_football_helmet", RENDER_GROUP_HIDDEN);
@@ -9101,7 +9368,7 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
 			}
 		}
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+	else if (Zombie::IsGargType(mZombieType))
 	{
 		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
 		if (aDamageIndexBeforeDamage != aDamageIndexAfterDamage)
@@ -9245,6 +9512,9 @@ Zombie::~Zombie()
 
 bool Zombie::CanBeChilled()
 {
+	if (mZombieType == ZombieType::ZOMBIE_TALLNUT_GARGANTUAR) // MY MOD: immune to slow and freeze
+		return false;
+
 	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI || IsBobsledTeamWithSled())
 		return false;
 
@@ -9367,7 +9637,7 @@ bool Zombie::EffectedByDamage(unsigned int theDamageRangeFlags)
 		return false;  // off-board zombies cannot be hit, except the bobsled team
 	}
 
-	bool submerged = mZombieType == ZombieType::ZOMBIE_SNORKEL && mInPool && !mIsEating;
+	bool submerged = Zombie::IsSnorkelType(mZombieType) && mInPool && !mIsEating;
 	if (TestBit(theDamageRangeFlags, static_cast<int>(DamageRangeFlags::DAMAGES_SUBMERGED)) && submerged)
 	{
 		return true;
@@ -9500,7 +9770,7 @@ bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
 		theZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE ||
 		theZombieType == ZombieType::ZOMBIE_PAIL ||
 		theZombieType == ZombieType::ZOMBIE_FLAG ||
-		theZombieType == ZombieType::ZOMBIE_SNORKEL ||
+		Zombie::IsSnorkelType(theZombieType) ||
 		theZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER ||
 		theZombieType == ZombieType::ZOMBIE_PEA_HEAD ||
 		theZombieType == ZombieType::ZOMBIE_SNOWPEA_HEAD ||
@@ -9813,8 +10083,7 @@ void Zombie::MowDown()
 		mZombiePhase == ZombiePhase::PHASE_DANCER_RISING ||
 		mZombiePhase == ZombiePhase::PHASE_SNORKEL_INTO_POOL ||
 		mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED ||
-		mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
-		mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
+		Zombie::IsGargType(mZombieType) ||
 		mZombieType == ZombieType::ZOMBIE_BUNGEE ||
 		mZombieType == ZombieType::ZOMBIE_DIGGER ||
 		mZombieType == ZombieType::ZOMBIE_IMP ||
@@ -9989,7 +10258,7 @@ void Zombie::ApplyBurn()
 			aCharredPosX -= 36.0f;
 			aCharredPosY -= 20.0f;
 		}
-		if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+		if (Zombie::IsGargType(mZombieType))
 		{
 			aReanimType = ReanimationType::REANIM_ZOMBIE_CHARRED_GARGANTUAR;
 			aCharredPosX -= 15.0f;
@@ -10006,7 +10275,7 @@ void Zombie::ApplyBurn()
 		{
 			aCharredReanim->SetFramesForLayer("anim_crumble");
 		}
-		else if ((mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) && !mHasObject)
+		else if ((Zombie::IsGargType(mZombieType)) && !mHasObject)
 		{
 			aCharredReanim->SetImageOverride("impblink", IMAGE_BLANK);
 			aCharredReanim->SetImageOverride("imphead", IMAGE_BLANK);
@@ -10152,7 +10421,7 @@ void Zombie::ModCallHelmet()
 // MY MOD: a Gargantuar or Imp in a water lane
 bool Zombie::IsWaterThrower() const
 {
-	return (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
+	return (Zombie::IsGargType(mZombieType) ||
 		mZombieType == ZombieType::ZOMBIE_IMP) && mBoard &&
 		mFromWave != Zombie::ZOMBIE_WAVE_CUTSCENE && mBoard->StageHasPool() && mRow >= 0 && mRow < MAX_GRID_SIZE_Y &&
 		mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL;
@@ -10256,7 +10525,7 @@ void Zombie::PlayDeathAnim(unsigned int theDamageFlags)
 
 	if (TestBit(theDamageFlags, static_cast<int>(DamageFlags::DAMAGE_DOESNT_LEAVE_BODY)))
 	{
-		if (mZombieType != ZombieType::ZOMBIE_BOSS && mZombieType != ZombieType::ZOMBIE_GARGANTUAR && mZombieType != ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+		if (mZombieType != ZombieType::ZOMBIE_BOSS && !Zombie::IsGargType(mZombieType))
 		{
 			DieNoLoot();
 			return;
@@ -10294,16 +10563,16 @@ void Zombie::PlayDeathAnim(unsigned int theDamageFlags)
 	}
 
 	float aDeathAnimRate;
-	if (mZombieType == ZombieType::ZOMBIE_FOOTBALL)
+	if (Zombie::IsFootballType(mZombieType))
 	{
 		aDeathAnimRate = 24.0f;
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+	else if (Zombie::IsGargType(mZombieType))
 	{
 		aDeathAnimRate = 14.0f;
 		mApp->PlayFoley(FoleyType::FOLEY_GARGANTUDEATH);
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	else if (Zombie::IsSnorkelType(mZombieType))
 	{
 		aDeathAnimRate = 14.0f;
 	}
@@ -10366,7 +10635,7 @@ void Zombie::DoDaisies()
 
 	float aOffsetX = 20.0f;
 	float aOffsetY = 100.0f;
-	if (mZombieType == ZombieType::ZOMBIE_FOOTBALL || mZombieType == ZombieType::ZOMBIE_DANCER || mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER)
+	if (Zombie::IsFootballType(mZombieType) || mZombieType == ZombieType::ZOMBIE_DANCER || mZombieType == ZombieType::ZOMBIE_BACKUP_DANCER)
 	{
 		aOffsetX += 160.0f;
 	}
@@ -10401,7 +10670,7 @@ void Zombie::UpdateDeath()
 	{
 		UpdateZombieFalling();
 	}
-	if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+	if (Zombie::IsGargType(mZombieType))
 	{
 		if (aBodyReanim->ShouldTriggerTimedEvent(0.89f))
 		{
@@ -10419,6 +10688,7 @@ void Zombie::UpdateDeath()
 		switch (ModBodyType()) // MY MOD
 		{
 		case ZombieType::ZOMBIE_SNORKEL:
+		case ZombieType::ZOMBIE_SNORKEL_BOX:
 		case ZombieType::ZOMBIE_ZAMBONI:
 		case ZombieType::ZOMBIE_DOLPHIN_RIDER:
 		case ZombieType::ZOMBIE_BUNGEE:
@@ -10464,6 +10734,7 @@ void Zombie::UpdateDeath()
 			break;
 
 		case ZombieType::ZOMBIE_FOOTBALL:
+		case ZombieType::ZOMBIE_GIGA_FOOTBALL:
 			aFallTime = 0.52f;
 			break;
 
@@ -10506,6 +10777,7 @@ void Zombie::UpdateDeath()
 
 		case ZombieType::ZOMBIE_GARGANTUAR:
 		case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:
+		case ZombieType::ZOMBIE_TALLNUT_GARGANTUAR:
 			aFallTime = 0.86f;
 			break;
 
@@ -10517,7 +10789,7 @@ void Zombie::UpdateDeath()
 		if (aFallTime > 0 && aBodyReanim->ShouldTriggerTimedEvent(aFallTime))
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_ZOMBIE_FALLING);
-			if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+			if (Zombie::IsGargType(mZombieType))
 			{
 				mApp->PlayFoley(FoleyType::FOLEY_THUMP);
 			}
@@ -10709,7 +10981,7 @@ void Zombie::DrawShadow(Graphics* g)
 		aShadowType = 1;
 	}
 
-	if (mZombieType == ZombieType::ZOMBIE_FOOTBALL)
+	if (Zombie::IsFootballType(mZombieType))
 	{
 		if (IsWalkingBackwards())
 		{
@@ -10781,7 +11053,7 @@ void Zombie::DrawShadow(Graphics* g)
 			aShadowOffsetX += 17.0f;
 		}
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	else if (Zombie::IsSnorkelType(mZombieType))
 	{
 		aShadowOffsetY += 5.0f;
 		if (IsWalkingBackwards())
@@ -10817,7 +11089,7 @@ void Zombie::DrawShadow(Graphics* g)
 			aShadowOffsetX += 3.0f;
 		}
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+	else if (Zombie::IsGargType(mZombieType))
 	{
 		aScale *= 1.5f;
 		aShadowOffsetX += 27.0f;
@@ -10976,7 +11248,7 @@ void Zombie::WalkIntoHouse()
 		mPosY = 290.0f;
 		mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_ZOMBIE, 2, 0);
 
-		if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+		if (Zombie::IsGargType(mZombieType))
 		{
 			mPosY += 30.0f;
 		}
@@ -10991,7 +11263,7 @@ void Zombie::WalkIntoHouse()
 
 		if (mBoard->StageHasPool())
 		{
-			if (mZombieType == ZombieType::ZOMBIE_FOOTBALL)
+			if (Zombie::IsFootballType(mZombieType))
 			{
 				mPosX -= 10.0f;
 			}
@@ -11008,11 +11280,11 @@ void Zombie::WalkIntoHouse()
 		mZombieHeight = ZombieHeight::HEIGHT_IN_TO_CHIMNEY;
 		mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_GRAVE_STONE, 0, 2);
 
-		if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+		if (Zombie::IsGargType(mZombieType))
 		{
 			mPosY += 5.0f;
 		}
-		else if (mZombieType == ZombieType::ZOMBIE_FOOTBALL)
+		else if (Zombie::IsFootballType(mZombieType))
 		{
 			mPosX -= 14.0f;
 		}
@@ -11879,7 +12151,7 @@ void Zombie::PreloadZombieResources(ZombieType theZombieType)
 	{
 		ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_BACKUP_DANCER, true);
 	}
-	else if (theZombieType == ZombieType::ZOMBIE_GARGANTUAR || theZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+	else if (Zombie::IsGargType(theZombieType))
 	{
 		ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_IMP, true);
 		ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_ZOMBIE_CHARRED_IMP, true);

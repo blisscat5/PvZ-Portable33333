@@ -206,7 +206,7 @@ AwardScreen::AwardScreen(LawnApp* theApp, AwardType theAwardType, bool theShowin
 		mMenuButton->mBtnNoDraw = true;
 		mMenuButton->mDisabled = true;
 	}
-	else if (aLevel == 1 && mApp->HasFinishedAdventure())
+	else if ((aLevel == 1 || aLevel == FINAL_LEVEL + 1) && mApp->HasFinishedAdventure() /* MY MOD: 5-10 now leads to 6-1 */)
 	{
 		ReportAchievement::GiveAchievement(mApp, HomeSecurity, false);
 		mStartButton->SetLabel("[CONTINUE_BUTTON]");
@@ -404,7 +404,7 @@ void AwardScreen::Draw(Graphics* g)
 			g->DrawImage(Sexy::IMAGE_ZOMBIE_FINAL_NOTE, 114, 138);
 			PvzpDrawString(g, "[FOUND_NOTE]", BOARD_WIDTH / 2, 70, Sexy::FONT_DWARVENTODCRAFT24, Color(255, 200, 0, 255), DS_ALIGN_CENTER);
 		}
-		else if (aLevel == 1 && mApp->HasFinishedAdventure())
+		else if ((aLevel == 1 || aLevel == FINAL_LEVEL + 1) && mApp->HasFinishedAdventure() /* MY MOD: 5-10 now leads to 6-1 */)
 		{
 			DrawBottom(g, "[WIN_MESSAGE1]", "[SILVER_SUNFLOWER_TROPHY]", "[WIN_MESSAGE2]");
 			PvzpDrawImageCelCenterScaledF(g, Sexy::IMAGE_SUNFLOWER_TROPHY, 325, 65, 0, 0.7f, 0.7f);
@@ -506,7 +506,7 @@ void AwardScreen::StartButtonPressed()
 	else
 	{
 		int aLevel = mApp->mPlayerInfo->GetLevel();
-		if (aLevel == 1)
+		if (aLevel == 1 || aLevel == FINAL_LEVEL + 1) // MY MOD
 		{
 			mApp->KillAwardScreen();
 			if (mApp->HasFinishedAdventure())

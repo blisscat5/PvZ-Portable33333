@@ -37,7 +37,9 @@ namespace
 	const Rect kZombiesButton(118, 4, 120, 36);
 	const Rect kRemoveButton(241, 4, 110, 36);
 	const Rect kClearButton(354, 4, 100, 36);
-	const Rect kAreaButton(457, 4, 170, 36);
+	const Rect kAreaButton(457, 4, 128, 36);
+	const Rect kChiliButton(588, 4, 80, 36);
+	bool gChili = false;
 
 	const BackgroundType kAreas[] = { BackgroundType::BACKGROUND_1_DAY, BackgroundType::BACKGROUND_2_NIGHT, BackgroundType::BACKGROUND_3_POOL,
 		BackgroundType::BACKGROUND_4_FOG, BackgroundType::BACKGROUND_5_ROOF, BackgroundType::BACKGROUND_6_BOSS };
@@ -84,6 +86,11 @@ namespace
 		case ZombieType::ZOMBIE_THREEPEATER_HEAD:    return "Threepeater Zombie";
 		case ZombieType::ZOMBIE_FUMESHROOM_HEAD:     return "Fume-shroom Zombie";
 		case ZombieType::ZOMBIE_UMBRELLA_HEAD:       return "Umbrella Leaf Zombie";
+		case ZombieType::ZOMBIE_FORAYER:             return "Forayer Zombie";
+		case ZombieType::ZOMBIE_TALLNUT_GARGANTUAR:  return "Tall-nut Gargantuar";
+		case ZombieType::ZOMBIE_GIGA_FOOTBALL:       return "Giga Football Zombie";
+		case ZombieType::ZOMBIE_SNORKEL_BOX:         return "Snorkel Box Zombie";
+		case ZombieType::ZOMBIE_DANCING_MJ:          return "Dancing MJ Zombie";
 		case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:   return "Red-eye Gargantuar";
 		case ZombieType::ZOMBIE_CACHED_HELMET:       return "Helmet Zombie";
 		default:
@@ -173,7 +180,7 @@ namespace
 				theBoard->AddPlant(aCol + i, aRow, SeedType::SEED_FLOWERPOT);
 		}
 
-		theBoard->AddPlant(aCol, aRow, gSeed);
+		theBoard->AddPlant(aCol, aRow, gSeed, gChili ? SeedType::SEED_MOD_SUPER : SeedType::SEED_NONE);
 	}
 
 	void PlaceZombie(Board* theBoard, int x, int y)
@@ -312,6 +319,7 @@ void SandboxDraw(Board* theBoard, Graphics* g)
 	ModDrawButton(g, kRemoveButton, "REMOVE", gHeld == Held::REMOVE);
 	ModDrawButton(g, kClearButton, "CLEAR", false);
 	ModDrawButton(g, kAreaButton, kAreaNames[AreaIndex(theBoard)], false);
+	ModDrawButton(g, kChiliButton, "CHILI", gChili);
 
 	if (gPicker == Picker::CLOSED)
 		return;
@@ -378,6 +386,11 @@ bool SandboxMouseDown(Board* theBoard, int x, int y, int theClickCount)
 	{
 		SandboxReset();
 		ClearAll(theBoard);
+		return true;
+	}
+	if (kChiliButton.Contains(x, y))
+	{
+		gChili = !gChili;
 		return true;
 	}
 	if (kAreaButton.Contains(x, y)) // each click moves to the next area, with an empty lawn

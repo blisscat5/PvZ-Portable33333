@@ -1261,7 +1261,7 @@ void Plant::UpdateTanglekelp()
 
 			float aVinesPosX = -13.0f;
 			float aVinesPosY = 15.0f;
-			if (aZombie->mZombieType == ZombieType::ZOMBIE_SNORKEL)
+			if (Zombie::IsSnorkelType(aZombie->mZombieType))
 			{
 				aVinesPosX = -43.0f;
 				aVinesPosY = 55.0f;
@@ -1487,7 +1487,7 @@ void Plant::DoSquashDamage()
 		if ((aZombie->mRow == mRow || aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) && aZombie->EffectedByDamage(aDamageRangeFlags))
 		{
 			Rect aZombieRect = aZombie->GetZombieRect();
-			if (GetRectOverlap(aAttackRect, aZombieRect) > (aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? -20 : 0))
+			if (GetRectOverlap(aAttackRect, aZombieRect) > (Zombie::IsFootballType(aZombie->mZombieType) ? -20 : 0))
 			{
 				gModInstaDamage = ModIsRed() ? MOD_RED_INSTA_DAMAGE : 1800;
 				if (!aZombie->ResistInstaKill()) // MY MOD
@@ -1533,7 +1533,7 @@ Zombie* Plant::FindSquashTarget()
 					int aPlantX = aAttackRect.mX;
 					if (aZombie->mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_POST_VAULT || aZombie->mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT ||
 						aZombie->mZombiePhase == ZombiePhase::PHASE_DOLPHIN_WALKING_IN_POOL || aZombie->mZombieType == ZombieType::ZOMBIE_IMP ||
-						aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL || mApp->IsScaryPotterLevel())
+						Zombie::IsFootballType(aZombie->mZombieType) || mApp->IsScaryPotterLevel())
 					{
 						aPlantX = aAttackRect.mX - 60;
 					}
@@ -1860,7 +1860,7 @@ void Plant::UpdateChomper()
 			bool doBite = false;
 			if (aZombie)
 			{
-				if (aZombie->mZombieType == ZombieType::ZOMBIE_GARGANTUAR || aZombie->mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
+				if (Zombie::IsGargType(aZombie->mZombieType) ||
 					aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
 				{
 					doBite = true;
@@ -1992,7 +1992,7 @@ void Plant::MagnetShroomAttactItem(Zombie* theZombie)
 
 		theZombie->mHelmHealth = 0;
 		theZombie->mHelmType = HelmType::HELMTYPE_NONE;
-		theZombie->GetTrackPosition(theZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? "zombie_football_helmet" : "anim_head1", aMagnetItem->mPosX, aMagnetItem->mPosY);
+		theZombie->GetTrackPosition(Zombie::IsFootballType(theZombie->mZombieType) ? "zombie_football_helmet" : "anim_head1", aMagnetItem->mPosX, aMagnetItem->mPosY);
 		theZombie->ReanimShowPrefix("zombie_football_helmet", RENDER_GROUP_HIDDEN);
 		theZombie->ReanimShowPrefix("anim_hair", RENDER_GROUP_NORMAL);
 
@@ -2180,6 +2180,10 @@ void Plant::UpdateMagnetShroom()
 			if (aZombie->mDead)
 				continue;
 			int aDiffY = aZombie->mRow - mRow;
+			// MY MOD: giga helmets are magnet proof, and hand-drawn shields can't be pulled off
+			if (aZombie->mZombieType == ZombieType::ZOMBIE_GIGA_FOOTBALL || aZombie->ModHasDrawnShield())
+				continue;
+
 			Rect aZombieRect = aZombie->GetZombieRect();
 
 			if (aZombie->mMindControlled)

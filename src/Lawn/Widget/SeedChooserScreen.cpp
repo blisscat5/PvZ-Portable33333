@@ -214,7 +214,7 @@ SeedChooserScreen::SeedChooserScreen()
 		aStarFruit.mSeedIndexInBank = 0;
 		mSeedsInBank++;
 	}
-	if (mApp->IsAdventureMode() && !mApp->IsFirstTimeAdventureMode())
+	if (mApp->IsAdventureMode() && !mApp->IsFirstTimeAdventureMode() && mBoard->mLevel <= FINAL_LEVEL)
 		CrazyDavePickSeeds();
 	UpdateImitaterButton();
 }
@@ -436,9 +436,12 @@ void SeedChooserScreen::Draw(Graphics* g)
 	mImitaterButton->Draw(g);
 	{
 		Graphics aRed(*g);
+		if (!mSuperButton->mBtnNoDraw)
+		{
 		aRed.SetColorizeImages(true);
 		aRed.SetColor(Color(255, 80, 80));
 		aRed.DrawImage(mSuperButton->mDisabled ? Sexy::IMAGE_IMITATERSEEDDISABLED : Sexy::IMAGE_IMITATERSEED, mSuperButton->mX, mSuperButton->mY);
+		}
 	}
 	for (SeedType aSeedType = SEED_PEASHOOTER; aSeedType < NUM_CHOOSER_SLOTS; aSeedType = (SeedType)(aSeedType + 1))
 	{
@@ -908,7 +911,7 @@ void SeedChooserScreen::ShowToolTip()
 		}
 		else if (mSuperButton->IsMouseOver() && !mSuperButton->mDisabled && mMouseVisible)
 		{
-			mToolTip->SetTitle("Red Imitater");
+			mToolTip->SetTitle("Chili Imitator");
 			mToolTip->SetLabel("A powered-up copy for 10x the sun");
 			mToolTip->SetWarningText("");
 			mToolTip->mX = (SEED_PACKET_WIDTH - mToolTip->mWidth) / 2 + mSuperButton->mX;
@@ -1009,7 +1012,9 @@ void SeedChooserScreen::MouseUp([[maybe_unused]] int x, [[maybe_unused]] int y, 
 
 void SeedChooserScreen::UpdateImitaterButton()
 {
-	mSuperButton->mDisabled = mChosenSeeds[SUPER_SLOT].mSeedState != SEED_PACKET_HIDDEN;
+	bool aUnlocked = mApp->mPlayerInfo->mChallengeRecords[MOD_BEAT_10_10] > 0;
+	mSuperButton->mBtnNoDraw = !aUnlocked;
+	mSuperButton->mDisabled = !aUnlocked || mChosenSeeds[SUPER_SLOT].mSeedState != SEED_PACKET_HIDDEN;
 
 	if (!mApp->HasSeedType(SEED_IMITATER))
 	{
