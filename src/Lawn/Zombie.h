@@ -22,6 +22,7 @@
 #ifndef PVZP_LAWN_ZOMBIE_H
 #define PVZP_LAWN_ZOMBIE_H
 
+#include "graphics/Color.h" // MY MOD: ModDrawSpecial takes a Color
 #include <cstdint>
 #include "GameObject.h"
 #include "../GameConstants.h"
@@ -297,7 +298,7 @@ public:
 	bool                            ModHasDrawnShield() const { return ModHasTorch() || mZombieType == ZOMBIE_FORAYER || mZombieType == ZOMBIE_DANCING_MJ; }
 	void                            ModInitSpecial();
 	void                            ModUpdateSpecial();
-	void                            ModDrawSpecial(Graphics* g, const Color& theColor);
+	void                            ModDrawSpecial(Graphics* g, const Sexy::Color& theColor);
 	void                            ModBoxExplode();
 	void                            ModHideHead();
 	ZombieType                      ModBodyType();
